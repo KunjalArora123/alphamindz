@@ -31,7 +31,7 @@
                     <a href="<?php echo site_url('auth/forgot_password'); ?>" style="color: #007bff; text-decoration: none; font-size: 0.88rem; font-weight: 500;">Forgot Password?</a>
                 </div>
                 <div style="position: relative;">
-                    <input type="password" name="password" id="password" required style="width: 100%; padding: 12px 42px 12px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; box-sizing: border-box;">
+                    <input type="password" name="password" id="password" placeholder="Enter Password" required style="width: 100%; padding: 12px 42px 12px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; box-sizing: border-box;">
                     <button type="button" id="togglePassword" aria-label="Toggle password visibility" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #6c757d; padding: 4px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center;">
                         <i class="ri-eye-line" id="toggleIcon"></i>
                     </button>
