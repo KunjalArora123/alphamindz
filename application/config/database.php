@@ -74,7 +74,8 @@ $active_group = 'default';
 $query_builder = TRUE;
 
 $raw_host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']) : '';
-$is_local_db = ($raw_host === 'localhost' || $raw_host === '127.0.0.1' || $raw_host === '::1'
+$is_cli = (php_sapi_name() === 'cli' || defined('STDIN'));
+$is_local_db = ($is_cli || $raw_host === 'localhost' || $raw_host === '127.0.0.1' || $raw_host === '::1'
 	|| strpos($raw_host, '192.168.') === 0
 	|| strpos($raw_host, '10.') === 0
 	|| strpos($raw_host, '172.') === 0

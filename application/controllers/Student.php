@@ -74,6 +74,20 @@ class Student extends CI_Controller {
             `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX `idx_user_course` (`user_id`, `course_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $this->db->query("CREATE TABLE IF NOT EXISTS `student_notices` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `title` VARCHAR(255) NOT NULL,
+            `content` TEXT NOT NULL,
+            `badge_type` VARCHAR(50) NOT NULL DEFAULT 'UPDATE',
+            `action_link` VARCHAR(255) NULL,
+            `action_label` VARCHAR(100) NULL,
+            `publish_date` DATE NOT NULL,
+            `status` ENUM('active','inactive') NOT NULL DEFAULT 'active',
+            `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX `idx_notice_status_date` (`status`, `publish_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     }
 
     public function index() {
@@ -129,8 +143,68 @@ class Student extends CI_Controller {
         $data['user_name'] = trim($user_profile->first_name . ' ' . $user_profile->last_name);
         $data['user_email'] = !empty($user_profile->email) ? $user_profile->email : $this->session->userdata('user_email');
 
+        // Fetch active student notices
+        $this->db->where('status', 'active');
+        $this->db->order_by('publish_date', 'DESC');
+        $this->db->order_by('id', 'DESC');
+        $this->db->limit(10);
+        $notices_query = $this->db->get('student_notices');
+        $data['notices'] = ($notices_query && $notices_query->num_rows() > 0) ? $notices_query->result() : array();
+
         $this->load->view('student/includes/header', array('title' => 'Student Dashboard | AlphaMindz'));
         $this->load->view('student/dashboard', $data);
+        $this->load->view('student/includes/footer');
+    }
+
+    public function courses() {
+        $user_id = (int)$this->session->userdata('user_id');
+        if (!$user_id) {
+            redirect('auth/login');
+        }
+
+        // Fetch enrolled courses with tier level
+        $this->db->select('courses.*, user_enrollments.tier_key, user_enrollments.enrolled_at, courses.id as id');
+        $this->db->from('user_enrollments');
+        $this->db->join('courses', 'courses.id = user_enrollments.entity_id');
+        $this->db->where('user_enrollments.user_id', $user_id);
+        $this->db->where('LOWER(TRIM(user_enrollments.entity_type))', 'course');
+        $enrolled_courses = $this->db->get()->result();
+
+        // Fetch granted certificates
+        $certificates = array();
+        $cert_rows = $this->db->get_where('course_certificates', array('user_id' => $user_id, 'status' => 'granted'))->result();
+        foreach ($cert_rows as $cr) {
+            $certificates[$cr->course_id] = $cr;
+        }
+
+        foreach ($enrolled_courses as &$ec) {
+            $ec->certificate = isset($certificates[$ec->id]) ? $certificates[$ec->id] : null;
+        }
+        $data['enrolled_courses'] = $enrolled_courses;
+
+        $this->load->view('student/includes/header', array('title' => 'Your Courses | AlphaMindz'));
+        $this->load->view('student/courses', $data);
+        $this->load->view('student/includes/footer');
+    }
+
+    public function certificates() {
+        $user_id = (int)$this->session->userdata('user_id');
+        if (!$user_id) {
+            redirect('auth/login');
+        }
+
+        $this->db->select('course_certificates.*, courses.title as course_title, courses.description as course_desc');
+        $this->db->from('course_certificates');
+        $this->db->join('courses', 'courses.id = course_certificates.course_id', 'left');
+        $this->db->where('course_certificates.user_id', $user_id);
+        $this->db->where('course_certificates.status', 'granted');
+        $this->db->order_by('course_certificates.issue_date', 'DESC');
+        $certificates = $this->db->get()->result();
+
+        $data['certificates'] = $certificates;
+
+        $this->load->view('student/includes/header', array('title' => 'Your Certificates | AlphaMindz'));
+        $this->load->view('student/certificates', $data);
         $this->load->view('student/includes/footer');
     }
 

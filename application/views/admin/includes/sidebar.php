@@ -50,6 +50,11 @@
                 </a>
             </li>
             <li>
+                <a href="<?php echo site_url('admin/notices'); ?>" class="<?php echo in_array($this->uri->segment(2), array('notices', 'add_notice', 'edit_notice')) ? 'active' : ''; ?>">
+                    <i class="ri-notification-3-line"></i> Notice Board
+                </a>
+            </li>
+            <li>
                 <a href="<?php echo site_url('admin/book_delivery'); ?>" class="<?php echo ($this->uri->segment(2) == 'book_delivery') ? 'active' : ''; ?>">
                     <i class="ri-book-read-line"></i> Book Delivery
                 </a>

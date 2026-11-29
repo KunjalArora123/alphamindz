@@ -4,8 +4,18 @@
         <i class="ri-dashboard-line"></i>
         <span>Home</span>
     </a>
+
+    <a href="<?php echo site_url('student/courses'); ?>" class="nav-item <?php echo ($this->uri->segment(2) == 'courses') ? 'active' : ''; ?>">
+        <i class="ri-book-read-line"></i>
+        <span>Courses</span>
+    </a>
     
-    <a href="<?php echo site_url('student/assessment'); ?>" class="nav-item <?php echo ($this->uri->segment(1) == 'assessments') ? 'active' : ''; ?>">
+    <a href="<?php echo site_url('student/certificates'); ?>" class="nav-item <?php echo ($this->uri->segment(2) == 'certificates') ? 'active' : ''; ?>">
+        <i class="ri-award-line"></i>
+        <span>Certificates</span>
+    </a>
+    
+    <a href="<?php echo site_url('student/assessment'); ?>" class="nav-item <?php echo ($this->uri->segment(2) == 'assessment') ? 'active' : ''; ?>">
         <i class="ri-task-line"></i>
         <span>Tests</span>
     </a>

@@ -34,35 +34,81 @@
                         <i class="ri-mail-line me-1"></i> 
                         <?php echo !empty($display_email) ? htmlspecialchars($display_email) : '<span class="fst-italic opacity-75">No email address found</span>'; ?>
                     </p>
-                    <p class="text-white-50 mb-3 mb-md-0">Track your enrolled courses, tier access privileges, and assessment performance in real time.</p>
+                    <p class="text-white-50 mb-3 mb-md-0">Track your tier access privileges and assessment performance in real time.</p>
                 </div>
                 
             </div>
         </div>
 
-        <!-- Quick Action Cards Grid (Mobile First) -->
-        <div class="row g-3 g-md-4 mb-4">
-            <div class="col-12 col-sm-6">
-                <div class="card-sp h-100 d-flex flex-column justify-content-between">
+        <!-- Student Notice Board (Prominent Notification Strip / Feed) -->
+        <?php if(!empty($notices)): ?>
+        <div class="card-sp mb-4 border-0 shadow-sm" style="background: #ffffff; border-left: 4px solid var(--sp-blue) !important;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 36px; height: 36px; background-color: var(--sp-blue-light); color: var(--sp-blue);">
+                        <i class="ri-notification-3-fill fs-5"></i>
+                    </span>
                     <div>
-                        <div class="d-flex align-items-center mb-3">
-                            <div class="p-3 rounded-3 me-3" style="background-color: var(--sp-blue-light); color: var(--sp-blue);">
-                                <i class="ri-book-read-line fs-3"></i>
-                            </div>
-                            <div>
-                                <h5 class="fw-bold mb-0 text-sp-blue">My Courses</h5>
-                                <span class="small text-muted"><?php echo !empty($enrolled_courses) ? count($enrolled_courses) : 0; ?> Active Enrolled</span>
-                            </div>
-                        </div>
-                        <p class="small text-muted mb-4">Access course modules, view-only PDFs, and video lectures based on your active tier level.</p>
+                        <h5 class="fw-bold mb-0 text-sp-blue">Notice Board</h5>
+                        <small class="text-muted">Important updates, scheduled tests & announcements</small>
                     </div>
-                    <a href="#my-courses" class="btn btn-sp-primary w-100">
-                        View Enrolled Courses <i class="ri-arrow-down-line ms-1"></i>
-                    </a>
                 </div>
+                <span class="badge bg-danger-subtle text-danger px-2.5 py-1.5 rounded-pill fw-semibold" style="font-size: 0.75rem;">
+                    <i class="ri-broadcast-line me-1"></i> <?php echo count($notices); ?> Notice<?php echo count($notices) > 1 ? 's' : ''; ?>
+                </span>
             </div>
 
-            <div class="col-12 col-sm-6">
+            <div class="d-flex flex-column gap-3">
+                <?php foreach($notices as $notice): ?>
+                    <?php 
+                        $badge_bg = '#f1f5f9';
+                        $badge_color = '#475569';
+                        $b_type = strtoupper($notice->badge_type);
+                        if ($b_type === 'URGENT') {
+                            $badge_bg = '#fee2e2';
+                            $badge_color = '#dc2626';
+                        } elseif ($b_type === 'IMPORTANT') {
+                            $badge_bg = '#fef3c7';
+                            $badge_color = '#b45309';
+                        } elseif ($b_type === 'UPDATE') {
+                            $badge_bg = 'var(--sp-green-light, #dcfce7)';
+                            $badge_color = 'var(--sp-green-dark, #15803d)';
+                        } elseif ($b_type === 'INFO') {
+                            $badge_bg = 'var(--sp-blue-light, #e0f2fe)';
+                            $badge_color = 'var(--sp-blue, #0369a1)';
+                        }
+                    ?>
+                    <div class="p-3 rounded-3" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background-color: <?php echo $badge_bg; ?>; color: <?php echo $badge_color; ?>; font-size: 0.72rem; font-weight: 700;">
+                                    <?php echo htmlspecialchars($notice->badge_type); ?>
+                                </span>
+                                <h6 class="fw-bold mb-0 text-dark"><?php echo htmlspecialchars($notice->title); ?></h6>
+                            </div>
+                            <span class="small text-muted fw-medium">
+                                <i class="ri-calendar-line me-1"></i> <?php echo !empty($notice->publish_date) ? date('M d, Y', strtotime($notice->publish_date)) : date('M d, Y'); ?>
+                            </span>
+                        </div>
+                        <p class="small text-muted mb-0" style="white-space: pre-line;">
+                            <?php echo htmlspecialchars($notice->content); ?>
+                        </p>
+                        <?php if(!empty($notice->action_link)): ?>
+                            <div class="mt-2 pt-2 border-top">
+                                <a href="<?php echo htmlspecialchars($notice->action_link); ?>" class="small fw-bold text-decoration-none d-inline-flex align-items-center" style="color: var(--sp-blue);">
+                                    <?php echo !empty($notice->action_label) ? htmlspecialchars($notice->action_label) : 'View Details'; ?> <i class="ri-arrow-right-line ms-1"></i>
+                                </a>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <!-- Quick Action Cards Grid (Mobile First) -->
+        <div class="row g-3 g-md-4 mb-4">
+            <div class="col-12">
                 <div class="card-sp h-100 d-flex flex-column justify-content-between">
                     <div>
                         <div class="d-flex align-items-center mb-3">
@@ -81,68 +127,46 @@
                     </a>
                 </div>
             </div>
-        </div>
 
-        <!-- Enrolled Courses & Tier Access Section -->
-        <div class="row mb-4" id="my-courses">
-            <div class="col-12">
-                <div class="card-sp">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom">
-                        <div>
-                            <h4 class="fw-bold mb-1 text-sp-blue"><i class="ri-book-open-fill text-sp-green me-1"></i> Enrolled Courses & Tier Access</h4>
-                            <span class="small text-muted">Content unlocked according to your purchased pricing tier</span>
+            <!-- Your Courses Card -->
+            <div class="col-12 col-md-6">
+                <div class="card-sp h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="p-3 rounded-3 me-3" style="background-color: var(--sp-blue-light); color: var(--sp-blue);">
+                                <i class="ri-book-read-line fs-3"></i>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold mb-0 text-sp-blue">Your Courses</h5>
+                                <span class="small text-muted"><?php echo !empty($enrolled_courses) ? count($enrolled_courses) : 0; ?> Enrolled</span>
+                            </div>
                         </div>
-                        
+                        <p class="small text-muted mb-4">Access course modules, view-only PDFs, and video lectures based on your active tier level.</p>
                     </div>
+                    <a href="<?php echo site_url('student/courses'); ?>" class="btn btn-sp-primary w-100">
+                        View Your Courses <i class="ri-arrow-right-line ms-1"></i>
+                    </a>
+                </div>
+            </div>
 
-                    <?php if(!empty($enrolled_courses)): ?>
-                        <div class="row g-3 g-md-4">
-                            <?php foreach($enrolled_courses as $c): ?>
-                                <?php 
-                                $tk = isset($c->tier_key) ? strtoupper($c->tier_key) : 'BASIC';
-                                $pill_class = 'pill-sp-blue';
-                                if ($tk === 'STANDARD' || $tk === 'ADVANCED' || $tk === 'PREMIUM') {
-                                    $pill_class = 'pill-sp-green';
-                                }
-                                ?>
-                                <div class="col-12 col-md-6 col-lg-4">
-                                    <div class="card-sp h-100 d-flex flex-column justify-content-between bg-white border">
-                                        <div>
-                                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                                <span class="<?php echo $pill_class; ?>">
-                                                    <?php echo $tk; ?> TIER
-                                                </span>
-                                                <?php if(!empty($c->duration)): ?>
-                                                    <span class="small text-muted fw-semibold"><i class="ri-time-line"></i> <?php echo htmlspecialchars($c->duration); ?></span>
-                                                <?php endif; ?>
-                                            </div>
-                                            <h5 class="fw-bold mb-2 text-dark fs-6 fs-md-5"><?php echo htmlspecialchars($c->title); ?></h5>
-                                            <p class="small text-muted mb-3" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                                                <?php echo strip_tags($c->description); ?>
-                                            </p>
-                                        </div>
-                                        <div class="d-flex flex-column gap-2 mt-3">
-                                            <a href="<?php echo site_url('student/course/'.$c->id); ?>" class="btn btn-sp-primary w-100">
-                                                Access Materials <i class="ri-arrow-right-line ms-1"></i>
-                                            </a>
-                                            <?php if(!empty($c->certificate)): ?>
-                                                <a href="<?php echo site_url('student/certificate/'.$c->certificate->credential_id); ?>" class="btn btn-sp-accent text-white w-100" target="_blank">
-                                                    <i class="ri-award-line me-1"></i> Download PDF Certificate
-                                                </a>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
+            <!-- Your Certificates Card -->
+            <div class="col-12 col-md-6">
+                <div class="card-sp h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="p-3 rounded-3 me-3" style="background-color: #fef3c7; color: #d97706;">
+                                <i class="ri-award-line fs-3"></i>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold mb-0" style="color: #b45309;">Your Certificates</h5>
+                                <span class="small text-muted">Accreditations & Downloads</span>
+                            </div>
                         </div>
-                    <?php else: ?>
-                        <div class="text-center py-5">
-                            <i class="ri-book-3-line text-muted display-4 mb-2 d-block"></i>
-                            <h5 class="fw-bold mb-1">No Enrolled Courses Found</h5>
-                            <p class="small text-muted mb-3">Browse our course matrix to choose from 3 or 4 differential pricing tiers.</p>
-                            
-                        </div>
-                    <?php endif; ?>
+                        <p class="small text-muted mb-4">View and download verified PDF certificates for your completed course modules.</p>
+                    </div>
+                    <a href="<?php echo site_url('student/certificates'); ?>" class="btn w-100 text-white" style="background-color: #d97706; border-radius: 10px; font-weight: 700; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(217, 119, 6, 0.25);">
+                        View Certificates <i class="ri-arrow-right-line ms-1"></i>
+                    </a>
                 </div>
             </div>
         </div>

@@ -214,13 +214,25 @@
             <ul class="navbar-nav ms-auto align-items-lg-center mt-3 mt-lg-0">
                 <?php if($this->session->userdata('user_logged_in')): ?>
                     <li class="nav-item me-lg-2">
-                        <a class="nav-link d-flex align-items-center" href="<?php echo site_url('student'); ?>">
+                        <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(1) == 'student' && $this->uri->segment(2) == '') ? 'active' : ''; ?>" href="<?php echo site_url('student'); ?>">
                             <i class="ri-dashboard-line me-1 fs-5"></i> Dashboard
                         </a>
                     </li>
                     
                     <li class="nav-item me-lg-2">
-                        <a class="nav-link d-flex align-items-center" href="<?php echo site_url('student/assessment'); ?>">
+                        <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(2) == 'courses') ? 'active' : ''; ?>" href="<?php echo site_url('student/courses'); ?>">
+                            <i class="ri-book-read-line me-1 fs-5"></i> Courses
+                        </a>
+                    </li>
+
+                    <li class="nav-item me-lg-2">
+                        <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(2) == 'certificates') ? 'active' : ''; ?>" href="<?php echo site_url('student/certificates'); ?>">
+                            <i class="ri-award-line me-1 fs-5"></i> Certificates
+                        </a>
+                    </li>
+
+                    <li class="nav-item me-lg-2">
+                        <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(2) == 'assessment') ? 'active' : ''; ?>" href="<?php echo site_url('student/assessment'); ?>">
                             <i class="ri-task-line me-1 fs-5"></i> Assessments
                         </a>
                     </li>

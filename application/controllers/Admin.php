@@ -5144,6 +5144,236 @@ class Admin extends CI_Controller {
         $this->session->set_flashdata('success', 'Coupon <strong>' . htmlspecialchars($coupon->code) . '</strong> has been ' . $status_label . '.');
         redirect('admin/coupons');
     }
+
+    /* -------------------------------------------------------------
+     * STUDENT NOTICE BOARD MANAGEMENT
+     * -----------------------------------------------------------*/
+    private function _ensure_notices_table() {
+        $this->load->database();
+        $this->db->query("CREATE TABLE IF NOT EXISTS `student_notices` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `title` VARCHAR(255) NOT NULL,
+            `content` TEXT NOT NULL,
+            `badge_type` VARCHAR(50) NOT NULL DEFAULT 'UPDATE',
+            `action_link` VARCHAR(255) NULL,
+            `action_label` VARCHAR(100) NULL,
+            `publish_date` DATE NOT NULL,
+            `status` ENUM('active','inactive') NOT NULL DEFAULT 'active',
+            `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX `idx_notice_status_date` (`status`, `publish_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    }
+
+    public function notices() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+        
+        $this->db->order_by('publish_date', 'DESC');
+        $this->db->order_by('id', 'DESC');
+        $data['notices'] = $this->db->get('student_notices')->result();
+        $data['page_title'] = 'Student Notice Board';
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/notices', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function add_notice() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+        $data['page_title'] = 'Post New Notice';
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/notice_form', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function save_notice() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+
+        $data = array(
+            'title'        => trim($this->input->post('title')),
+            'content'      => trim($this->input->post('content')),
+            'badge_type'   => trim($this->input->post('badge_type')),
+            'action_link'  => trim($this->input->post('action_link')),
+            'action_label' => trim($this->input->post('action_label')),
+            'publish_date' => $this->input->post('publish_date') ? $this->input->post('publish_date') : date('Y-m-d'),
+            'status'       => $this->input->post('status') ? $this->input->post('status') : 'active'
+        );
+
+        $this->db->insert('student_notices', $data);
+        $notice_id = $this->db->insert_id();
+
+        $emails_sent_count = 0;
+        if ($this->input->post('send_email_notification') && $data['status'] === 'active') {
+            $emails_sent_count = $this->_broadcast_notice_email($data);
+        }
+
+        $success_msg = 'Notice posted successfully.';
+        if ($emails_sent_count > 0) {
+            $success_msg .= ' Notification email dispatched to ' . $emails_sent_count . ' student(s).';
+        }
+
+        $this->session->set_flashdata('success', $success_msg);
+        redirect('admin/notices');
+    }
+
+    private function _broadcast_notice_email($notice) {
+        $this->load->config('email');
+        $this->load->library('email');
+
+        // Fetch all active students who have an email address
+        $this->db->select('email, first_name, last_name, username');
+        $this->db->where_in('role', array('student', 'Student'));
+        $this->db->where('email IS NOT NULL', null, false);
+        $this->db->where("TRIM(email) !=", "");
+        $students = $this->db->get('users')->result();
+
+        if (empty($students)) {
+            return 0;
+        }
+
+        $from_email = isset($_SERVER['FROM_EMAIL']) ? $_SERVER['FROM_EMAIL'] : (getenv('FROM_EMAIL') ?: 'no-reply@alphamindz.com');
+        $from_name  = isset($_SERVER['FROM_NAME']) ? $_SERVER['FROM_NAME'] : (getenv('FROM_NAME') ?: 'AlphaMindz');
+
+        $badge_label = htmlspecialchars(strtoupper($notice['badge_type']));
+        $badge_bg = '#0284c7';
+        if ($badge_label === 'URGENT') {
+            $badge_bg = '#dc2626';
+        } elseif ($badge_label === 'IMPORTANT') {
+            $badge_bg = '#d97706';
+        } elseif ($badge_label === 'UPDATE') {
+            $badge_bg = '#16a34a';
+        }
+
+        $action_button_html = '';
+        if (!empty($notice['action_link'])) {
+            $link = $notice['action_link'];
+            if (!preg_match('/^https?:\/\//i', $link)) {
+                $link = site_url(ltrim($link, '/'));
+            }
+            $label = !empty($notice['action_label']) ? htmlspecialchars($notice['action_label']) : 'View Details';
+            $action_button_html = '
+                <div style="text-align: center; margin: 30px 0 20px 0;">
+                    <a href="' . htmlspecialchars($link) . '" style="background: linear-gradient(135deg, rgb(48, 98, 135) 0%, rgb(34, 72, 100) 100%); color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 15px; display: inline-block;">' . $label . ' &rarr;</a>
+                </div>';
+        }
+
+        $portal_url = site_url('student');
+        $sent_count = 0;
+
+        foreach ($students as $student) {
+            $student_name = !empty($student->first_name) ? trim($student->first_name . ' ' . $student->last_name) : $student->username;
+            if (empty($student_name)) {
+                $student_name = 'Student';
+            }
+
+            $message = '
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family: \'Plus Jakarta Sans\', Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #1e293b;">
+    <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.06); border: 1px solid #e2e8f0;">
+        <div style="background: linear-gradient(135deg, rgb(48, 98, 135) 0%, rgb(34, 72, 100) 100%); padding: 25px 30px; text-align: center;">
+            <h2 style="color: #ffffff; margin: 0; font-size: 22px; letter-spacing: 0.5px;">AlphaMindz Student Portal</h2>
+            <span style="display: inline-block; background-color: rgba(255,255,255,0.2); color: #ffffff; font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 700; text-transform: uppercase; margin-top: 8px;">Notice Board Announcement</span>
+        </div>
+        
+        <div style="padding: 30px; line-height: 1.6;">
+            <p style="font-size: 15px; margin-top: 0;">Hello <strong>' . htmlspecialchars($student_name) . '</strong>,</p>
+            <p style="font-size: 14px; color: #475569;">A new official announcement has been posted on the AlphaMindz Student Notice Board:</p>
+            
+            <div style="background-color: #f8fafc; border-left: 4px solid ' . $badge_bg . '; padding: 18px 20px; border-radius: 6px; margin: 20px 0; border-top: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                    <span style="background-color: ' . $badge_bg . '; color: #ffffff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; display: inline-block;">' . $badge_label . '</span>
+                    <strong style="font-size: 16px; color: #0f172a;">' . htmlspecialchars($notice['title']) . '</strong>
+                </div>
+                <div style="font-size: 14px; color: #334155; margin-top: 10px; white-space: pre-line;">' . nl2br(htmlspecialchars($notice['content'])) . '</div>
+            </div>
+
+            ' . $action_button_html . '
+
+            <p style="font-size: 13px; color: #64748b; margin-top: 25px;">
+                You can also log in to your <a href="' . $portal_url . '" style="color: rgb(48, 98, 135); font-weight: 600; text-decoration: none;">Student Portal Dashboard</a> at any time to check active notices, enrolled courses, and assessments.
+            </p>
+        </div>
+
+        <div style="background: #f8fafc; padding: 15px 30px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+            &copy; ' . date('Y') . ' AlphaMindz. All rights reserved. &bull; Sent to ' . htmlspecialchars($student->email) . '
+        </div>
+    </div>
+</body>
+</html>';
+
+            $this->email->clear();
+            $this->email->from($from_email, $from_name);
+            $this->email->to($student->email);
+            $this->email->subject('[' . $badge_label . '] ' . $notice['title'] . ' - AlphaMindz');
+            $this->email->message($message);
+
+            if ($this->email->send()) {
+                $sent_count++;
+            } else {
+                log_message('error', 'Notice broadcast failed for ' . $student->email . ': ' . $this->email->print_debugger(array('headers')));
+            }
+        }
+
+        return $sent_count;
+    }
+
+    public function edit_notice($id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+
+        $notice = $this->db->get_where('student_notices', array('id' => (int)$id))->row();
+        if (!$notice) {
+            $this->session->set_flashdata('error', 'Notice not found.');
+            redirect('admin/notices');
+            return;
+        }
+
+        $data['notice'] = $notice;
+        $data['page_title'] = 'Edit Notice';
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/notice_form', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function update_notice($id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+
+        $data = array(
+            'title'        => trim($this->input->post('title')),
+            'content'      => trim($this->input->post('content')),
+            'badge_type'   => trim($this->input->post('badge_type')),
+            'action_link'  => trim($this->input->post('action_link')),
+            'action_label' => trim($this->input->post('action_label')),
+            'publish_date' => $this->input->post('publish_date') ? $this->input->post('publish_date') : date('Y-m-d'),
+            'status'       => $this->input->post('status') ? $this->input->post('status') : 'active'
+        );
+
+        $this->db->where('id', (int)$id);
+        $this->db->update('student_notices', $data);
+        $this->session->set_flashdata('success', 'Notice updated successfully.');
+        redirect('admin/notices');
+    }
+
+    public function delete_notice($id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->_ensure_notices_table();
+
+        $this->db->where('id', (int)$id);
+        $this->db->delete('student_notices');
+        $this->session->set_flashdata('success', 'Notice deleted successfully.');
+        redirect('admin/notices');
+    }
 }
 
 

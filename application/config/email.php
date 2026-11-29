@@ -10,11 +10,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 |
 */
 
-$smtp_host   = isset($_SERVER['SMTP_HOST']) ? $_SERVER['SMTP_HOST'] : (getenv('SMTP_HOST') ?: 'smtp.gmail.com');
-$smtp_port   = isset($_SERVER['SMTP_PORT']) ? $_SERVER['SMTP_PORT'] : (getenv('SMTP_PORT') ?: 587);
-$smtp_user   = isset($_SERVER['SMTP_USER']) ? $_SERVER['SMTP_USER'] : (getenv('SMTP_USER') ?: 'prismlogic510@gmail.com');
-$smtp_pass   = isset($_SERVER['SMTP_PASS']) ? $_SERVER['SMTP_PASS'] : (getenv('SMTP_PASS') ?: 'owydggxuaoaoxxwg');
-$smtp_crypto = isset($_SERVER['SMTP_CRYPTO']) ? $_SERVER['SMTP_CRYPTO'] : (getenv('SMTP_CRYPTO') ?: 'tls');
+$smtp_host   = isset($_SERVER['SMTP_HOST']) ? $_SERVER['SMTP_HOST'] : (getenv('SMTP_HOST') ?: 'smtp.hostinger.com');
+$smtp_port   = isset($_SERVER['SMTP_PORT']) ? $_SERVER['SMTP_PORT'] : (getenv('SMTP_PORT') ?: 465);
+$smtp_user   = isset($_SERVER['SMTP_USER']) ? $_SERVER['SMTP_USER'] : (getenv('SMTP_USER') ?: 'no-reply@alphamindz.com');
+$smtp_pass   = isset($_SERVER['SMTP_PASS']) ? $_SERVER['SMTP_PASS'] : (getenv('SMTP_PASS') ?: 'x5fy-wedu-9ave-y1nn');
+$smtp_crypto = isset($_SERVER['SMTP_CRYPTO']) ? $_SERVER['SMTP_CRYPTO'] : (getenv('SMTP_CRYPTO') ?: 'ssl');
 
 $config['protocol']     = 'smtp';
 $config['smtp_host']    = $smtp_host;
