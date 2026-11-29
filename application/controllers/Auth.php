@@ -135,6 +135,14 @@ class Auth extends CI_Controller {
             );
 
             if ($this->db->insert('users', $data)) {
+                // Send email notification to admin@alphamindz.com
+                $this->load->helper('admin_notifier');
+                send_admin_notification('student_registered', array(
+                    'student_name' => trim($first_name . ' ' . $last_name),
+                    'email'        => $email,
+                    'username'     => $username
+                ));
+
                 $this->session->set_flashdata('success', 'Registration successful! Please login.');
                 redirect('auth/login');
             } else {

@@ -388,6 +388,28 @@ class Assessments extends CI_Controller {
         $this->session->unset_userdata('completed_interest');
         $this->session->unset_userdata('completed_mbti');
 
+        // Send email alert to admin@alphamindz.com
+        try {
+            $user_info = $this->db->get_where('users', array('id' => (int)$user_id))->row();
+            $student_name = $user_info ? trim($user_info->first_name . ' ' . $user_info->last_name) : 'Student';
+            if (empty($student_name) && $user_info) {
+                $student_name = $user_info->username;
+            }
+            $student_email = $user_info ? $user_info->email : '';
+
+            $this->load->helper('admin_notifier');
+            send_admin_notification('test_completed', array(
+                'student_name'    => $student_name,
+                'student_email'   => $student_email,
+                'subject'         => $subject,
+                'score'           => isset($score) ? $score : 0,
+                'total_questions' => isset($total) ? $total : 0,
+                'percentage'      => isset($percentage) ? $percentage : 100
+            ));
+        } catch (Exception $e) {
+            log_message('error', 'Test completed admin notification failed: ' . $e->getMessage());
+        }
+
         redirect('assessments/result/'.$attempt_id);
     }
 

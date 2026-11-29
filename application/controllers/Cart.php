@@ -597,6 +597,26 @@ class Cart extends CI_Controller {
         $this->session->unset_userdata('cart');
         $this->session->unset_userdata('applied_coupon');
 
+        // Send email alert to admin@alphamindz.com
+        try {
+            $this->load->helper('admin_notifier');
+            $items_summary = '';
+            foreach ($cart as $it) {
+                $items_summary .= '&bull; ' . htmlspecialchars($it['title']) . ' &times; ' . $it['qty'] . ' (₹' . number_format($it['price'] * $it['qty'], 2) . ')<br>';
+            }
+            send_admin_notification('new_order', array(
+                'order_number'    => $order_number,
+                'customer_name'   => $name,
+                'customer_email'  => $email,
+                'customer_phone'  => $phone,
+                'total_amount'    => $totals['total'],
+                'payment_method'  => $payment_method,
+                'items_summary'   => $items_summary
+            ));
+        } catch (Exception $e) {
+            log_message('error', 'New order admin notification failed: ' . $e->getMessage());
+        }
+
         redirect('cart/success/' . $order_number);
     }
 
