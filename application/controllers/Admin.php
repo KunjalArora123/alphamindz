@@ -6074,9 +6074,28 @@ class Admin extends CI_Controller {
     // ==========================================
     // COURSE-WISE STUDENT NOTIFICATIONS
     // ==========================================
+    private function _ensure_notifications_table() {
+        if (!$this->db->table_exists('notifications')) {
+            $this->db->query("CREATE TABLE IF NOT EXISTS `notifications` (
+                `id` INT(11) NOT NULL AUTO_INCREMENT,
+                `course_id` INT(11) NULL DEFAULT NULL,
+                `user_id` INT(11) NOT NULL,
+                `title` VARCHAR(255) NOT NULL,
+                `message` TEXT NOT NULL,
+                `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+                `created_by` INT(11) NULL DEFAULT NULL,
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                KEY `idx_user_read` (`user_id`, `is_read`),
+                KEY `idx_course` (`course_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        }
+    }
+
     public function course_notifications() {
         if (!$this->session->userdata('admin_logged_in')) redirect('admin');
         $this->load->database();
+        $this->_ensure_notifications_table();
 
         $data['courses'] = $this->db->order_by('title', 'ASC')->get('courses')->result();
 
@@ -6132,6 +6151,7 @@ class Admin extends CI_Controller {
     public function send_course_notification() {
         if (!$this->session->userdata('admin_logged_in')) redirect('admin');
         $this->load->database();
+        $this->_ensure_notifications_table();
 
         $course_id   = (int)$this->input->post('course_id');
         $target_type = $this->input->post('target_type') ?: 'all';
