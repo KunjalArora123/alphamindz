@@ -181,7 +181,36 @@ class Student extends CI_Controller {
         $this->db->order_by('id', 'DESC');
         $this->db->limit(10);
         $notices_query = $this->db->get('student_notices');
-        $data['notices'] = ($notices_query && $notices_query->num_rows() > 0) ? $notices_query->result() : array();
+        $notices = ($notices_query && $notices_query->num_rows() > 0) ? $notices_query->result() : array();
+
+        // Also include course-wise notifications sent to this student
+        if ($this->db->table_exists('notifications')) {
+            $this->db->select('n.*, c.title as course_title');
+            $this->db->from('notifications n');
+            $this->db->join('courses c', 'c.id = n.course_id', 'left');
+            $this->db->where('n.user_id', (int)$user_id);
+            $this->db->order_by('n.created_at', 'DESC');
+            $this->db->limit(10);
+            $course_notifs = $this->db->get()->result();
+
+            foreach ($course_notifs as $cn) {
+                $notices[] = (object) array(
+                    'id'           => $cn->id,
+                    'badge_type'   => !empty($cn->course_title) ? $cn->course_title : 'COURSE',
+                    'title'        => $cn->title,
+                    'content'      => $cn->message,
+                    'publish_date' => $cn->created_at,
+                    'action_link'  => site_url('student/notifications'),
+                    'action_label' => 'View Notification'
+                );
+            }
+
+            usort($notices, function($a, $b) {
+                return strtotime($b->publish_date) - strtotime($a->publish_date);
+            });
+        }
+
+        $data['notices'] = $notices;
 
         $this->load->view('student/includes/header', array('title' => 'Student Dashboard | AlphaMindz'));
         $this->load->view('student/dashboard', $data);
