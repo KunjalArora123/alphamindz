@@ -5865,7 +5865,13 @@ class Admin extends CI_Controller {
         $accuracy = ($total_answered > 0) ? round(($correct_count / $total_answered) * 100, 1) : 0.0;
 
         // Section-wise breakdown for this attempt
-        $this->db->select('ap.part_name, COUNT(tans.id) as section_total, SUM(CASE WHEN tans.is_correct = 1 THEN 1 ELSE 0 END) as section_score');
+        $this->db->select("
+            ap.part_name,
+            COUNT(tans.id) as section_total,
+            SUM(CASE WHEN tans.selected_option IS NOT NULL AND tans.selected_option != '' THEN 1 ELSE 0 END) as section_attempted,
+            SUM(CASE WHEN tans.selected_option IS NOT NULL AND tans.selected_option != '' AND tans.is_correct = 1 THEN 1 ELSE 0 END) as section_score,
+            SUM(CASE WHEN tans.selected_option IS NOT NULL AND tans.selected_option != '' AND tans.is_correct = 0 THEN 1 ELSE 0 END) as section_wrong
+        ", FALSE);
         $this->db->from('test_answers tans');
         $this->db->join('questions q', 'q.id = tans.question_id');
         $this->db->join('assessment_parts ap', 'ap.id = q.part_id');
@@ -5876,12 +5882,16 @@ class Admin extends CI_Controller {
 
         $section_scores = array();
         foreach ($section_scores_raw as $ssr) {
-            $s_total = (int)$ssr->section_total;
-            $s_score = (int)$ssr->section_score;
+            $s_total     = (int)$ssr->section_total;
+            $s_attempted = (int)$ssr->section_attempted;
+            $s_score     = (int)$ssr->section_score;
+            $s_wrong     = (int)$ssr->section_wrong;
             $section_scores[] = (object) array(
                 'part_name'  => trim($ssr->part_name),
-                'score'      => $s_score,
                 'total'      => $s_total,
+                'attempted'  => $s_attempted,
+                'score'      => $s_score,
+                'wrong'      => $s_wrong,
                 'percentage' => ($s_total > 0) ? round(($s_score / $s_total) * 100, 1) : 0
             );
         }

@@ -146,21 +146,27 @@
             <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #e2e8f0;">
                 <thead>
                     <tr style="background: #f1f5f9; color: #334155; border-bottom: 2px solid #cbd5e1;">
-                        <th style="padding: 9px 12px; text-align: left;">Section / Part Name</th>
-                        <th style="padding: 9px 12px; text-align: center; width: 110px;">Score</th>
-                        <th style="padding: 9px 12px; text-align: center; width: 110px;">Percentage</th>
-                        <th style="padding: 9px 12px; text-align: left; width: 160px;">Progress</th>
+                        <th style="padding: 9px 10px; text-align: left;">Section / Part Name</th>
+                        <th style="padding: 9px 8px; text-align: center; width: 70px;">Total Qs</th>
+                        <th style="padding: 9px 8px; text-align: center; width: 80px;">Attempted</th>
+                        <th style="padding: 9px 8px; text-align: center; width: 70px;">Wrong</th>
+                        <th style="padding: 9px 8px; text-align: center; width: 80px;">Scored</th>
+                        <th style="padding: 9px 8px; text-align: center; width: 70px;">%</th>
+                        <th style="padding: 9px 10px; text-align: left; width: 110px;">Progress</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($section_scores as $sec): ?>
                         <tr style="border-bottom: 1px solid #e2e8f0;">
-                            <td style="padding: 9px 12px; font-weight: 600; color: #0f172a;"><?php echo htmlspecialchars($sec->part_name); ?></td>
-                            <td style="padding: 9px 12px; text-align: center; font-weight: 700;"><?php echo (int)$sec->score; ?> / <?php echo (int)$sec->total; ?></td>
-                            <td style="padding: 9px 12px; text-align: center; font-weight: 700; color: <?php echo ($sec->percentage >= 75) ? '#16a34a' : (($sec->percentage >= 50) ? '#d97706' : '#dc2626'); ?>;">
+                            <td style="padding: 9px 10px; font-weight: 600; color: #0f172a;"><?php echo htmlspecialchars($sec->part_name); ?></td>
+                            <td style="padding: 9px 8px; text-align: center; color: #475569; font-weight: 600;"><?php echo (int)$sec->total; ?></td>
+                            <td style="padding: 9px 8px; text-align: center; color: #1d4ed8; font-weight: 700;"><?php echo (int)$sec->attempted; ?> / <?php echo (int)$sec->total; ?></td>
+                            <td style="padding: 9px 8px; text-align: center; color: #dc2626; font-weight: 700;"><?php echo (int)$sec->wrong; ?></td>
+                            <td style="padding: 9px 8px; text-align: center; color: #16a34a; font-weight: 700;"><?php echo (int)$sec->score; ?> / <?php echo (int)$sec->total; ?></td>
+                            <td style="padding: 9px 8px; text-align: center; font-weight: 700; color: <?php echo ($sec->percentage >= 75) ? '#16a34a' : (($sec->percentage >= 50) ? '#d97706' : '#dc2626'); ?>;">
                                 <?php echo $sec->percentage; ?>%
                             </td>
-                            <td style="padding: 9px 12px;">
+                            <td style="padding: 9px 10px;">
                                 <div style="width: 100%; background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden;">
                                     <div style="width: <?php echo min(100, max(0, $sec->percentage)); ?>%; background: <?php echo ($sec->percentage >= 75) ? '#16a34a' : (($sec->percentage >= 50) ? '#d97706' : '#dc2626'); ?>; height: 100%;"></div>
                                 </div>
