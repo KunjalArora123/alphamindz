@@ -6130,7 +6130,8 @@ class Admin extends CI_Controller {
         $this->db->select('u.id, u.first_name, u.last_name, u.username, u.email');
         $this->db->from('user_enrollments ue');
         $this->db->join('users u', 'u.id = ue.user_id');
-        $this->db->where('ue.course_id', $course_id);
+        $this->db->where('ue.entity_id', $course_id);
+        $this->db->where('ue.entity_type', 'course');
         $this->db->order_by('u.first_name', 'ASC');
         $students = $this->db->get()->result();
 
@@ -6171,7 +6172,8 @@ class Admin extends CI_Controller {
         $this->db->select('u.id, u.first_name, u.last_name, u.username, u.email');
         $this->db->from('user_enrollments ue');
         $this->db->join('users u', 'u.id = ue.user_id');
-        $this->db->where('ue.course_id', $course_id);
+        $this->db->where('ue.entity_id', $course_id);
+        $this->db->where('ue.entity_type', 'course');
         if ($target_type === 'selected' && is_array($student_ids) && !empty($student_ids)) {
             $clean_ids = array_map('intval', $student_ids);
             $this->db->where_in('u.id', $clean_ids);
