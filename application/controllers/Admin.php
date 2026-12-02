@@ -254,13 +254,19 @@ class Admin extends CI_Controller {
             $enabled = isset($tier_data['enabled']) ? $tier_data['enabled'] : (in_array($tier_key, array('basic', 'standard', 'advanced')) ? 1 : 0);
             
             if ($enabled || ($tier_key === 'premium' && !empty($tier_data['price']))) {
+                // Ensure duration is sanitized as an integer (in hours)
+                $duration_val = isset($tier_data['delivery_policy']) ? trim($tier_data['delivery_policy']) : '';
+                if ($duration_val !== '') {
+                    $duration_val = (string)(int)preg_replace('/[^0-9]/', '', $duration_val);
+                }
+
                 $tier_record = array(
                     'course_id' => $course_id,
                     'tier_key' => $tier_key,
                     'tier_name' => isset($tier_names[$tier_key]) ? $tier_names[$tier_key] : ucfirst($tier_key),
                     'price' => isset($tier_data['price']) ? (float)$tier_data['price'] : 0.00,
                     'description' => isset($tier_data['description']) ? $tier_data['description'] : '',
-                    'delivery_policy' => isset($tier_data['delivery_policy']) ? $tier_data['delivery_policy'] : '',
+                    'delivery_policy' => $duration_val,
                     'ebook_policy' => isset($tier_data['ebook_policy']) ? $tier_data['ebook_policy'] : '',
                     'sort_order' => isset($sort_orders[$tier_key]) ? $sort_orders[$tier_key] : 5
                 );
@@ -410,6 +416,21 @@ class Admin extends CI_Controller {
             `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX `idx_user_course` (`user_id`, `course_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $this->db->query("CREATE TABLE IF NOT EXISTS `student_course_progress` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT NOT NULL,
+            `course_id` INT NOT NULL,
+            `session_date` DATE NOT NULL,
+            `hours_completed` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+            `notes` VARCHAR(255) NULL,
+            `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            `created_by` INT NULL,
+            `updated_by` INT NULL,
+            INDEX `idx_user_course` (`user_id`, `course_id`),
+            INDEX `idx_session_date` (`session_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     }
 
     public function enroll_students($course_id) {
@@ -439,6 +460,263 @@ class Admin extends CI_Controller {
         $this->load->view('admin/includes/sidebar');
         $this->load->view('admin/enroll_students', $data);
         $this->load->view('admin/includes/footer');
+    }
+
+    public function enroll_checkout($course_id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        
+        $this->load->database();
+        $this->_ensure_enrollment_tables();
+
+        $course = $this->db->get_where('courses', ['id' => $course_id])->row();
+        if (!$course) {
+            show_404();
+            return;
+        }
+
+        $tiers = $this->db->order_by('sort_order', 'ASC')->get_where('course_tiers', ['course_id' => $course_id])->result();
+
+        $data['course'] = $course;
+        $data['tiers'] = $tiers;
+        $data['page_title'] = 'Enroll New Student Checkout - ' . $course->title;
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/enroll_checkout', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function validate_checkout_coupon() {
+        if (!$this->session->userdata('admin_logged_in')) {
+            echo json_encode(array('status' => 'error', 'message' => 'Unauthorized'));
+            return;
+        }
+
+        $code = strtoupper(trim($this->input->post('coupon_code')));
+        $price = (float)$this->input->post('price');
+
+        if (empty($code)) {
+            echo json_encode(array('status' => 'error', 'message' => 'Please enter a coupon code.'));
+            return;
+        }
+
+        $coupon = $this->db->get_where('coupons', array('UPPER(code)' => $code, 'status' => 1))->row();
+
+        if (!$coupon) {
+            echo json_encode(array('status' => 'error', 'message' => 'Invalid or inactive coupon code "' . htmlspecialchars($code) . '".'));
+            return;
+        }
+
+        if (strtotime($coupon->valid_till . ' 23:59:59') < time()) {
+            echo json_encode(array('status' => 'error', 'message' => 'Coupon "' . htmlspecialchars($coupon->code) . '" has expired.'));
+            return;
+        }
+
+        if (!empty($coupon->min_spend) && $price < (float)$coupon->min_spend) {
+            echo json_encode(array('status' => 'error', 'message' => 'Minimum spend for this coupon is ₹' . number_format($coupon->min_spend, 2) . '.'));
+            return;
+        }
+
+        $discount = 0.00;
+        if ($coupon->discount_type === 'percentage') {
+            $discount = round(($price * (float)$coupon->discount_value) / 100, 2);
+        } else {
+            $discount = min($price, (float)$coupon->discount_value);
+        }
+
+        echo json_encode(array(
+            'status'         => 'success',
+            'code'           => $coupon->code,
+            'discount_type'  => $coupon->discount_type,
+            'discount_value' => (float)$coupon->discount_value,
+            'discount'       => $discount,
+            'final_total'    => max(0, $price - $discount),
+            'message'        => 'Coupon "' . htmlspecialchars($coupon->code) . '" applied! Discount: ₹' . number_format($discount, 2)
+        ));
+    }
+
+    public function process_enroll_checkout($course_id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+        $this->_ensure_enrollment_tables();
+
+        $course = $this->db->get_where('courses', ['id' => $course_id])->row();
+        if (!$course) {
+            show_404();
+            return;
+        }
+
+        $customer_name   = trim($this->input->post('customer_name'));
+        $customer_email  = trim($this->input->post('customer_email'));
+        $customer_phone  = trim($this->input->post('customer_phone'));
+        $password        = trim($this->input->post('password'));
+        $tier_key        = strtolower(trim($this->input->post('tier_key')));
+        $payment_method  = trim($this->input->post('payment_method')) ?: 'qr_code';
+        $transaction_id  = trim($this->input->post('transaction_id'));
+
+        if (empty($customer_name) || empty($customer_email)) {
+            $this->session->set_flashdata('error', 'Please provide student name and email address.');
+            redirect('admin/enroll_checkout/'.$course_id);
+            return;
+        }
+
+        if (empty($tier_key)) $tier_key = 'basic';
+        if (empty($password)) $password = 'Alpha@1234';
+
+        // Fetch selected tier details & pricing
+        $tier = $this->db->get_where('course_tiers', array('course_id' => $course_id, 'tier_key' => $tier_key))->row();
+        $tier_name = $tier ? $tier->tier_name : ucfirst($tier_key);
+        $price = $tier ? (float)$tier->price : 0.00;
+
+        // 1. Find or create user
+        $existing_user = $this->db->group_start()
+                                  ->where('email', $customer_email)
+                                  ->group_end()
+                                  ->get('users')->row();
+
+        if ($existing_user) {
+            $user_id = $existing_user->id;
+        } else {
+            $email_parts = explode('@', $customer_email);
+            $username = $email_parts[0];
+            $base_username = $username;
+            $counter = 1;
+            while ($this->db->get_where('users', ['username' => $username])->num_rows() > 0) {
+                $username = $base_username . $counter;
+                $counter++;
+            }
+
+            $name_parts = explode(' ', $customer_name, 2);
+            $first_name = $name_parts[0];
+            $last_name = isset($name_parts[1]) ? $name_parts[1] : '';
+
+            $user_data = array(
+                'first_name' => $first_name,
+                'last_name'  => $last_name,
+                'username'   => $username,
+                'email'      => $customer_email,
+                'phone'      => $customer_phone,
+                'password'   => password_hash($password, PASSWORD_BCRYPT),
+                'role'       => 'student',
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')
+            );
+            $this->db->insert('users', $user_data);
+            $user_id = $this->db->insert_id();
+        }
+
+        // 2. Handle mandatory payment proof upload
+        $payment_proof = '';
+        if (empty($_FILES['payment_proof']['name'])) {
+            $this->session->set_flashdata('error', 'Payment screenshot proof is mandatory. Please upload the payment confirmation receipt.');
+            redirect('admin/enroll_checkout/'.$course_id);
+            return;
+        }
+
+        $config['upload_path']   = './assets/uploads/payment_proofs/';
+        $config['allowed_types'] = 'gif|jpg|jpeg|png|webp';
+        $config['encrypt_name']  = TRUE;
+        $this->load->library('upload', $config);
+        if ($this->upload->do_upload('payment_proof')) {
+            $upload_data = $this->upload->data();
+            $payment_proof = 'assets/uploads/payment_proofs/' . $upload_data['file_name'];
+        } else {
+            $upload_error = $this->upload->display_errors('', '');
+            $this->session->set_flashdata('error', 'Payment screenshot upload failed: ' . $upload_error);
+            redirect('admin/enroll_checkout/'.$course_id);
+            return;
+        }
+
+        // 3. Coupon validation & discount calculation
+        $coupon_code = strtoupper(trim($this->input->post('coupon_code')));
+        $discount_amount = 0.00;
+        $valid_coupon_code = null;
+
+        if (!empty($coupon_code)) {
+            $coupon = $this->db->get_where('coupons', array('UPPER(code)' => $coupon_code, 'status' => 1))->row();
+            if ($coupon && strtotime($coupon->valid_till . ' 23:59:59') >= time()) {
+                if (empty($coupon->min_spend) || $price >= (float)$coupon->min_spend) {
+                    $valid_coupon_code = $coupon->code;
+                    if ($coupon->discount_type === 'percentage') {
+                        $discount_amount = round(($price * (float)$coupon->discount_value) / 100, 2);
+                    } else {
+                        $discount_amount = min($price, (float)$coupon->discount_value);
+                    }
+                    // Increment coupon used count
+                    $this->db->where('id', $coupon->id)->set('used_count', 'used_count + 1', FALSE)->update('coupons');
+                }
+            }
+        }
+
+        $final_total = max(0, $price - $discount_amount);
+
+        // 4. Create completed order in `orders` table
+        $order_number = 'AM-' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
+        if (empty($transaction_id)) {
+            $transaction_id = 'ADMIN-' . strtoupper(substr(md5(uniqid()), 0, 8));
+        }
+
+        $order_data = array(
+            'order_number'    => $order_number,
+            'user_id'         => $user_id,
+            'customer_name'   => $customer_name,
+            'customer_email'  => $customer_email,
+            'customer_phone'  => $customer_phone,
+            'subtotal_amount' => $price,
+            'coupon_code'     => $valid_coupon_code,
+            'discount_amount' => $discount_amount,
+            'total_amount'    => $final_total,
+            'payment_status'  => 'completed', // Immediately completed for admin enrollment
+            'payment_method'  => $payment_method,
+            'transaction_id'  => $transaction_id,
+            'payment_proof'   => $payment_proof,
+            'created_at'      => date('Y-m-d H:i:s'),
+            'updated_at'      => date('Y-m-d H:i:s')
+        );
+        $this->db->insert('orders', $order_data);
+        $order_id = $this->db->insert_id();
+
+        // 5. Create `order_items` record
+        $item_title = $course->title . ' (' . $tier_name . ' Tier)';
+        $order_item_data = array(
+            'order_id'   => $order_id,
+            'item_type'  => 'course',
+            'item_id'    => $course_id,
+            'item_name'  => $item_title,
+            'price'      => $price,
+            'quantity'   => 1,
+            'subtotal'   => $price,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s')
+        );
+        $this->db->insert('order_items', $order_item_data);
+
+        // 6. Enroll student into `user_enrollments`
+        $existing_enrollment = $this->db->get_where('user_enrollments', array(
+            'user_id'     => $user_id,
+            'entity_id'   => $course_id,
+            'entity_type' => 'course'
+        ))->row();
+
+        if ($existing_enrollment) {
+            $this->db->where('id', $existing_enrollment->id)->update('user_enrollments', array(
+                'tier_key'   => $tier_key,
+                'updated_at' => date('Y-m-d H:i:s')
+            ));
+        } else {
+            $this->db->insert('user_enrollments', array(
+                'user_id'     => $user_id,
+                'entity_type' => 'course',
+                'entity_id'   => $course_id,
+                'tier_key'    => $tier_key,
+                'enrolled_at' => date('Y-m-d H:i:s'),
+                'created_at'  => date('Y-m-d H:i:s'),
+                'updated_at'  => date('Y-m-d H:i:s')
+            ));
+        }
+
+        $this->session->set_flashdata('success', 'Order <strong>' . htmlspecialchars($order_number) . '</strong> created & completed successfully! Student enrolled in <strong>' . strtoupper($tier_key) . '</strong> tier.');
+        redirect('admin/orders/completed');
     }
 
     public function register_and_enroll_student($course_id) {
@@ -2031,11 +2309,29 @@ class Admin extends CI_Controller {
             $this->db->where('type', $type);
         }
 
+        $view_filter = $this->input->get('filter'); // 'all', 'archived', or default (active/inactive non-archived)
+        if ($view_filter === 'archived') {
+            $this->db->where('status', 'archived');
+        } elseif ($view_filter === 'all') {
+            // Show all statuses
+        } else {
+            // Default: show active and inactive (non-archived)
+            $this->db->where('status !=', 'archived');
+        }
+
         $this->db->order_by('sort_order', 'ASC');
         $this->db->order_by('id', 'DESC');
         $query = $this->db->get('gallery');
         $data['gallery_items'] = $query ? $query->result() : array();
         $data['current_type'] = $type;
+        $data['current_filter'] = $view_filter ?: 'active_only';
+
+        // Count archived items for badge indicator
+        $archived_query = $this->db->where('status', 'archived');
+        if ($type && in_array($type, array('photo', 'video'))) {
+            $this->db->where('type', $type);
+        }
+        $data['archived_count'] = $this->db->count_all_results('gallery');
 
         // Fetch gallery categories
         $this->db->order_by('sort_order', 'ASC');
@@ -2160,7 +2456,8 @@ class Admin extends CI_Controller {
         $category = trim($this->input->post('category')) ?: 'General';
         $description = trim($this->input->post('description'));
         $video_url = trim($this->input->post('video_url'));
-        $status = $this->input->post('status') === 'inactive' ? 'inactive' : 'active';
+        $raw_status = $this->input->post('status');
+        $status = in_array($raw_status, array('active', 'inactive', 'archived')) ? $raw_status : 'active';
         $sort_order = (int)$this->input->post('sort_order');
 
         $file_path = null;
@@ -2258,7 +2555,8 @@ class Admin extends CI_Controller {
         $category = trim($this->input->post('category')) ?: 'General';
         $description = trim($this->input->post('description'));
         $video_url = trim($this->input->post('video_url'));
-        $status = $this->input->post('status') === 'inactive' ? 'inactive' : 'active';
+        $raw_status = $this->input->post('status');
+        $status = in_array($raw_status, array('active', 'inactive', 'archived')) ? $raw_status : 'active';
         $sort_order = (int)$this->input->post('sort_order');
 
         $data = array(
@@ -2340,6 +2638,34 @@ class Admin extends CI_Controller {
             $this->session->set_flashdata('success', 'Status updated to ' . $new_status);
         }
         redirect('admin/gallery');
+    }
+
+    public function archive_gallery_item($id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $item = $this->db->get_where('gallery', array('id' => (int)$id))->row();
+        if ($item) {
+            $this->db->where('id', (int)$id)->update('gallery', array('status' => 'archived'));
+            $this->session->set_flashdata('success', 'Item "' . htmlspecialchars($item->title) . '" archived successfully.');
+        } else {
+            $this->session->set_flashdata('error', 'Item not found.');
+        }
+        redirect('admin/gallery' . (!empty($_SERVER['HTTP_REFERER']) ? '?' . parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY) : ''));
+    }
+
+    public function restore_gallery_item($id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $item = $this->db->get_where('gallery', array('id' => (int)$id))->row();
+        if ($item) {
+            $this->db->where('id', (int)$id)->update('gallery', array('status' => 'active'));
+            $this->session->set_flashdata('success', 'Item "' . htmlspecialchars($item->title) . '" restored to active gallery.');
+        } else {
+            $this->session->set_flashdata('error', 'Item not found.');
+        }
+        redirect('admin/gallery?filter=archived');
     }
     // ==========================================
     // USERS MANAGEMENT
@@ -5018,6 +5344,8 @@ class Admin extends CI_Controller {
 
         $min_spend_val = (is_numeric($min_spend) && floatval($min_spend) > 0) ? floatval($min_spend) : null;
 
+        $visibility = in_array($this->input->post('visibility'), array('public', 'private')) ? $this->input->post('visibility') : 'public';
+
         $insert_data = array(
             'code'           => $code,
             'discount_type'  => $discount_type,
@@ -5025,6 +5353,7 @@ class Admin extends CI_Controller {
             'min_spend'      => $min_spend_val,
             'valid_till'     => date('Y-m-d', strtotime($valid_till)),
             'status'         => $status,
+            'visibility'     => $visibility,
             'used_count'     => 0,
             'created_at'     => date('Y-m-d H:i:s')
         );
@@ -5095,6 +5424,8 @@ class Admin extends CI_Controller {
 
         $min_spend_val = (is_numeric($min_spend) && floatval($min_spend) > 0) ? floatval($min_spend) : null;
 
+        $visibility = in_array($this->input->post('visibility'), array('public', 'private')) ? $this->input->post('visibility') : 'public';
+
         $update_data = array(
             'code'           => $code,
             'discount_type'  => $discount_type,
@@ -5102,6 +5433,7 @@ class Admin extends CI_Controller {
             'min_spend'      => $min_spend_val,
             'valid_till'     => date('Y-m-d', strtotime($valid_till)),
             'status'         => $status,
+            'visibility'     => $visibility,
             'updated_at'     => date('Y-m-d H:i:s')
         );
 
@@ -5373,6 +5705,360 @@ class Admin extends CI_Controller {
         $this->db->delete('student_notices');
         $this->session->set_flashdata('success', 'Notice deleted successfully.');
         redirect('admin/notices');
+    }
+
+    public function summary_report() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $search = trim($this->input->get('search'));
+        $filter_subject = trim($this->input->get('subject'));
+
+        // Available standardized subjects/modules for filter dropdown
+        $subj_rows = $this->db->select('DISTINCT(subject) as subject')->order_by('subject', 'ASC')->get('test_attempts')->result();
+        $data['available_subjects'] = array();
+        foreach ($subj_rows as $sr) {
+            if (!empty($sr->subject)) {
+                $data['available_subjects'][] = $sr->subject;
+            }
+        }
+
+        // Fetch individual test attempts per student (each test with student has its own PDF report)
+        $this->db->select('ta.id as attempt_id, ta.user_id, ta.subject, ta.completed_at, u.first_name, u.last_name, u.username, u.email');
+        $this->db->from('test_attempts ta');
+        $this->db->join('users u', 'u.id = ta.user_id');
+        if (!empty($filter_subject)) {
+            $this->db->where('ta.subject', $filter_subject);
+        }
+        if (!empty($search)) {
+            $this->db->group_start();
+            $this->db->like('u.first_name', $search);
+            $this->db->or_like('u.last_name', $search);
+            $this->db->or_like('u.username', $search);
+            $this->db->or_like('u.email', $search);
+            $this->db->or_like('ta.subject', $search);
+            $this->db->group_end();
+        }
+        $this->db->order_by('ta.completed_at', 'DESC');
+        $data['attempts'] = $this->db->get()->result();
+
+        $data['search'] = $search;
+        $data['filter_subject'] = $filter_subject;
+        $data['page_title'] = 'Summary & Performance Reports';
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/summary_report', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function summary_report_pdf($attempt_id = null) {
+        if (!$this->session->userdata('admin_logged_in')) {
+            show_error('Unauthorized', 403);
+            return;
+        }
+        if (empty($attempt_id)) {
+            show_404();
+            return;
+        }
+        $this->load->database();
+
+        $this->db->select('ta.*, u.first_name, u.last_name, u.username, u.email, u.phone, u.created_at as registered_at');
+        $this->db->from('test_attempts ta');
+        $this->db->join('users u', 'u.id = ta.user_id');
+        $this->db->where('ta.id', (int)$attempt_id);
+        $attempt = $this->db->get()->row();
+
+        if (!$attempt) {
+            show_404();
+            return;
+        }
+
+        $is_mbti = (stripos($attempt->subject, 'MBTI') !== false);
+        $mbti_data = null;
+        $student_mbti_code = null;
+
+        // Helper to compute MBTI data for any MBTI attempt ID
+        $mbti_attempt_id = $is_mbti ? $attempt->id : null;
+        if (!$is_mbti) {
+            $latest_mbti = $this->db->select('id')
+                ->from('test_attempts')
+                ->where('user_id', $attempt->user_id)
+                ->like('subject', 'MBTI')
+                ->order_by('completed_at', 'DESC')
+                ->limit(1)
+                ->get()
+                ->row();
+            if ($latest_mbti) {
+                $mbti_attempt_id = $latest_mbti->id;
+            }
+        }
+
+        if ($mbti_attempt_id) {
+            $mbti_questions = array();
+            $mbti_json_path = APPPATH . 'config/mbti_questions.json';
+            if (file_exists($mbti_json_path)) {
+                $mbti_questions = json_decode(file_get_contents($mbti_json_path), true);
+            }
+            $total_mbti_questions_count = count($mbti_questions);
+
+            $raw_mbti_answers = $this->db->where('attempt_id', $mbti_attempt_id)->get('test_answers')->result();
+            $ans_map = array();
+            foreach ($raw_mbti_answers as $ans) {
+                $ans_map[$ans->question_id] = $ans->selected_option;
+            }
+
+            $scores = array('E'=>0, 'I'=>0, 'S'=>0, 'N'=>0, 'T'=>0, 'F'=>0, 'J'=>0, 'P'=>0);
+            $answered_count = 0;
+
+            foreach ($mbti_questions as $mq) {
+                $sel = isset($ans_map[$mq['id']]) ? strtolower($ans_map[$mq['id']]) : null;
+                if (!empty($sel)) {
+                    $answered_count++;
+                }
+                if (!empty($mq['pair'])) {
+                    $pair_parts = explode('/', $mq['pair']);
+                    if (count($pair_parts) == 2) {
+                        list($trait_a, $trait_b) = $pair_parts;
+                        if ($sel === 'a') $scores[$trait_a]++;
+                        elseif ($sel === 'b') $scores[$trait_b]++;
+                    }
+                }
+            }
+
+            $type_code = '';
+            $type_code .= ($scores['E'] >= $scores['I']) ? 'E' : 'I';
+            $type_code .= ($scores['S'] >= $scores['N']) ? 'S' : 'N';
+            $type_code .= ($scores['T'] >= $scores['F']) ? 'T' : 'F';
+            $type_code .= ($scores['J'] >= $scores['P']) ? 'J' : 'P';
+
+            $student_mbti_code = $type_code;
+
+            if ($is_mbti) {
+                $is_compliant = ($total_mbti_questions_count > 0 && $answered_count >= ($total_mbti_questions_count - 2));
+
+                $mbti_data = (object) array(
+                    'type_code'        => $type_code,
+                    'scores'           => $scores,
+                    'answered_count'   => $answered_count,
+                    'total_items'      => $total_mbti_questions_count,
+                    'is_compliant'     => $is_compliant,
+                    'compliance_label' => $is_compliant ? 'Verified Compliant' : 'Partial / Under Review'
+                );
+            }
+        }
+
+        // Question-level accuracy for this attempt (only count questions where an option was actually selected)
+        $this->db->select("
+            COUNT(id) as all_rows,
+            SUM(CASE WHEN selected_option IS NOT NULL AND selected_option != '' THEN 1 ELSE 0 END) as total_answers,
+            SUM(CASE WHEN selected_option IS NOT NULL AND selected_option != '' AND is_correct = 1 THEN 1 ELSE 0 END) as correct_answers,
+            SUM(CASE WHEN selected_option IS NOT NULL AND selected_option != '' AND is_correct = 0 THEN 1 ELSE 0 END) as incorrect_answers
+        ", FALSE);
+        $this->db->where('attempt_id', $attempt->id);
+        $ans_stat = $this->db->get('test_answers')->row();
+
+        $has_rows = ($ans_stat && (int)$ans_stat->all_rows > 0);
+        $total_answered = $has_rows ? (int)$ans_stat->total_answers : (int)$attempt->total_questions;
+        $correct_count = $has_rows ? (int)$ans_stat->correct_answers : (int)$attempt->score;
+        $incorrect_count = $has_rows ? (int)$ans_stat->incorrect_answers : max(0, $total_answered - $correct_count);
+        $accuracy = ($total_answered > 0) ? round(($correct_count / $total_answered) * 100, 1) : 0.0;
+
+        // Section-wise breakdown for this attempt
+        $this->db->select('ap.part_name, COUNT(tans.id) as section_total, SUM(CASE WHEN tans.is_correct = 1 THEN 1 ELSE 0 END) as section_score');
+        $this->db->from('test_answers tans');
+        $this->db->join('questions q', 'q.id = tans.question_id');
+        $this->db->join('assessment_parts ap', 'ap.id = q.part_id');
+        $this->db->where('tans.attempt_id', $attempt->id);
+        $this->db->group_by(array('ap.id', 'ap.part_name'));
+        $this->db->order_by('ap.id', 'ASC');
+        $section_scores_raw = $this->db->get()->result();
+
+        $section_scores = array();
+        foreach ($section_scores_raw as $ssr) {
+            $s_total = (int)$ssr->section_total;
+            $s_score = (int)$ssr->section_score;
+            $section_scores[] = (object) array(
+                'part_name'  => trim($ssr->part_name),
+                'score'      => $s_score,
+                'total'      => $s_total,
+                'percentage' => ($s_total > 0) ? round(($s_score / $s_total) * 100, 1) : 0
+            );
+        }
+
+        $data['attempt']           = $attempt;
+        $data['student_name']      = trim($attempt->first_name . ' ' . $attempt->last_name) ?: $attempt->username;
+        $data['is_mbti']           = $is_mbti;
+        $data['mbti_data']         = $mbti_data;
+        $data['student_mbti_code'] = $student_mbti_code;
+        $data['total_answered']  = $total_answered;
+        $data['correct_count']   = $correct_count;
+        $data['incorrect_count'] = $incorrect_count;
+        $data['accuracy']        = $accuracy;
+        $data['section_scores']  = $section_scores;
+
+        $this->load->view('admin/summary_report_pdf', $data);
+    }
+
+    // ==========================================
+    // STUDENT COURSE PROGRESS TRACKING (HOURS)
+    // ==========================================
+
+    public function course_progress() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+        $this->_ensure_enrollment_tables();
+
+        $search = trim($this->input->get('search'));
+        $course_id = (int)$this->input->get('course_id');
+
+        // Fetch enrollments with user, course, tier, total hours, and completed hours
+        $this->db->select("ue.id as enrollment_id, ue.user_id, ue.entity_id as course_id, ue.tier_key, ue.enrolled_at,
+                           u.first_name, u.last_name, u.username, u.email,
+                           c.title as course_title,
+                           COALESCE(ct.delivery_policy, 0) as total_tier_hours,
+                           COALESCE(SUM(scp.hours_completed), 0) as total_completed_hours,
+                           MAX(scp.session_date) as last_session_date,
+                           COUNT(scp.id) as total_sessions_count");
+        $this->db->from('user_enrollments ue');
+        $this->db->join('users u', 'u.id = ue.user_id', 'left');
+        $this->db->join('courses c', 'c.id = ue.entity_id', 'left');
+        $this->db->join('course_tiers ct', 'ct.course_id = ue.entity_id AND LOWER(TRIM(ct.tier_key)) = LOWER(TRIM(ue.tier_key))', 'left');
+        $this->db->join('student_course_progress scp', 'scp.user_id = ue.user_id AND scp.course_id = ue.entity_id', 'left');
+        $this->db->where('ue.entity_type', 'course');
+
+        if ($course_id > 0) {
+            $this->db->where('ue.entity_id', $course_id);
+        }
+
+        if (!empty($search)) {
+            $this->db->group_start();
+            $this->db->like('u.first_name', $search);
+            $this->db->or_like('u.last_name', $search);
+            $this->db->or_like('u.username', $search);
+            $this->db->or_like('u.email', $search);
+            $this->db->or_like('c.title', $search);
+            $this->db->group_end();
+        }
+
+        $this->db->group_by('ue.id');
+        $this->db->order_by('ue.enrolled_at', 'DESC');
+        $enrollments = $this->db->get()->result();
+
+        foreach ($enrollments as &$en) {
+            $name = trim(($en->first_name ?? '') . ' ' . ($en->last_name ?? ''));
+            if (empty($name) && !empty($en->username)) $name = $en->username;
+            if (empty($name) && !empty($en->email)) $name = explode('@', $en->email)[0];
+            $en->student_name = $name;
+        }
+
+        $courses = $this->db->order_by('title', 'ASC')->get('courses')->result();
+
+        $data['enrollments'] = $enrollments;
+        $data['courses'] = $courses;
+        $data['search'] = $search;
+        $data['selected_course_id'] = $course_id;
+        $data['page_title'] = 'Student Course Progress Tracking';
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/course_progress', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function manage_progress($user_id, $course_id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+        $this->_ensure_enrollment_tables();
+
+        $user_id = (int)$user_id;
+        $course_id = (int)$course_id;
+
+        $student = $this->db->get_where('users', array('id' => $user_id))->row();
+        $course = $this->db->get_where('courses', array('id' => $course_id))->row();
+        $enrollment = $this->db->get_where('user_enrollments', array('user_id' => $user_id, 'entity_id' => $course_id, 'entity_type' => 'course'))->row();
+
+        if (!$student || !$course || !$enrollment) {
+            $this->session->set_flashdata('error', 'Student enrollment record not found.');
+            redirect('admin/course_progress');
+            return;
+        }
+
+        // Tier duration in hours
+        $tier = $this->db->get_where('course_tiers', array('course_id' => $course_id, 'tier_key' => $enrollment->tier_key))->row();
+        $total_hours = ($tier && !empty($tier->delivery_policy)) ? (int)$tier->delivery_policy : 0;
+
+        // Progress logs
+        $this->db->where('user_id', $user_id);
+        $this->db->where('course_id', $course_id);
+        $this->db->order_by('session_date', 'DESC');
+        $this->db->order_by('id', 'DESC');
+        $progress_logs = $this->db->get('student_course_progress')->result();
+
+        $completed_hours = 0.0;
+        foreach ($progress_logs as $log) {
+            $completed_hours += (float)$log->hours_completed;
+        }
+
+        $s_name = trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? ''));
+        if (empty($s_name) && !empty($student->username)) $s_name = $student->username;
+        if (empty($s_name) && !empty($student->email)) $s_name = explode('@', $student->email)[0];
+
+        $data['student'] = $student;
+        $data['student_name'] = $s_name;
+        $data['course'] = $course;
+        $data['enrollment'] = $enrollment;
+        $data['total_hours'] = $total_hours;
+        $data['completed_hours'] = $completed_hours;
+        $data['progress_logs'] = $progress_logs;
+        $data['page_title'] = 'Manage Student Progress - ' . $s_name;
+
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/manage_progress', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function add_course_progress() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+        $this->_ensure_enrollment_tables();
+
+        $user_id = (int)$this->input->post('user_id');
+        $course_id = (int)$this->input->post('course_id');
+        $session_date = trim($this->input->post('session_date'));
+        $hours_completed = (float)$this->input->post('hours_completed');
+        $notes = trim($this->input->post('notes'));
+
+        if (!$user_id || !$course_id || empty($session_date) || $hours_completed <= 0) {
+            $this->session->set_flashdata('error', 'Please provide a valid date and hours completed.');
+            redirect('admin/manage_progress/'.$user_id.'/'.$course_id);
+            return;
+        }
+
+        $this->db->insert('student_course_progress', array(
+            'user_id' => $user_id,
+            'course_id' => $course_id,
+            'session_date' => $session_date,
+            'hours_completed' => $hours_completed,
+            'notes' => $notes,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s')
+        ));
+
+        $this->session->set_flashdata('success', 'Logged ' . $hours_completed . ' hours for ' . date('M d, Y', strtotime($session_date)) . ' successfully!');
+        redirect('admin/manage_progress/'.$user_id.'/'.$course_id);
+    }
+
+    public function delete_course_progress($log_id, $user_id, $course_id) {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $this->db->where('id', (int)$log_id);
+        $this->db->delete('student_course_progress');
+
+        $this->session->set_flashdata('success', 'Progress log entry deleted successfully.');
+        redirect('admin/manage_progress/'.$user_id.'/'.$course_id);
     }
 }
 

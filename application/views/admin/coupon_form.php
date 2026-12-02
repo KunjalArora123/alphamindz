@@ -127,7 +127,30 @@
             </span>
         </div>
 
-        <!-- Field 5: Status -->
+        <!-- Field 5: Visibility Type (Public vs Private) -->
+        <div style="margin-bottom: 22px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px;">
+            <label style="display: block; font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 8px;">
+                Coupon Visibility Type <span style="color: #dc2626;">*</span>
+            </label>
+            <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: flex-start; gap: 8px; font-size: 14px; color: #1e293b; cursor: pointer; max-width: 320px;">
+                    <input type="radio" name="visibility" value="public" style="margin-top: 3px;" <?php echo (!$is_edit || !isset($coupon->visibility) || $coupon->visibility === 'public') ? 'checked' : ''; ?>>
+                    <div>
+                        <span style="color: #0284c7; font-weight: 700; display: block;"><i class="ri-global-line"></i> Public Coupon</span>
+                        <span style="font-size: 12px; color: #64748b; line-height: 1.3;">Visible to customers on the website during checkout and cart so they can easily click and apply it.</span>
+                    </div>
+                </label>
+                <label style="display: inline-flex; align-items: flex-start; gap: 8px; font-size: 14px; color: #1e293b; cursor: pointer; max-width: 320px;">
+                    <input type="radio" name="visibility" value="private" style="margin-top: 3px;" <?php echo ($is_edit && isset($coupon->visibility) && $coupon->visibility === 'private') ? 'checked' : ''; ?>>
+                    <div>
+                        <span style="color: #7c3aed; font-weight: 700; display: block;"><i class="ri-lock-line"></i> Private / Hidden Coupon</span>
+                        <span style="font-size: 12px; color: #64748b; line-height: 1.3;">NOT displayed publicly. Only customers with the direct promo code can type and redeem it.</span>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        <!-- Field 6: Status -->
         <div style="margin-bottom: 30px;">
             <label style="display: block; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 8px;">
                 Status

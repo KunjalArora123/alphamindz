@@ -42,14 +42,27 @@
                                 <p class="small text-muted mb-3" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
                                     <?php echo strip_tags($c->description); ?>
                                 </p>
+                                <?php if(isset($c->total_hours) && $c->total_hours > 0): ?>
+                                    <div class="mt-2 mb-3 p-2 rounded bg-light border">
+                                        <div class="d-flex justify-content-between align-items-center mb-1 small">
+                                            <span class="text-muted fw-semibold"><i class="ri-time-line me-1"></i>Hours Progress</span>
+                                            <span class="fw-bold <?php echo ($c->progress_percentage >= 100) ? 'text-success' : 'text-primary'; ?>">
+                                                <?php echo (float)$c->completed_hours; ?> / <?php echo (int)$c->total_hours; ?> hrs (<?php echo $c->progress_percentage; ?>%)
+                                            </span>
+                                        </div>
+                                        <div class="progress" style="height: 6px; border-radius: 999px;">
+                                            <div class="progress-bar" style="width: <?php echo $c->progress_percentage; ?>%; background-color: <?php echo ($c->progress_percentage >= 100) ? '#16a34a' : 'var(--sp-blue)'; ?>; border-radius: 999px;"></div>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                             <div class="d-flex flex-column gap-2 mt-3">
                                 <a href="<?php echo site_url('student/course/'.$c->id); ?>" class="btn btn-sp-primary w-100">
                                     Access Materials <i class="ri-arrow-right-line ms-1"></i>
                                 </a>
-                                <button type="button" class="btn btn-sp-outline w-100" onclick="alert('Track Progress feature coming soon!');">
+                                <a href="<?php echo site_url('student/course_progress/'.$c->id); ?>" class="btn btn-sp-outline w-100">
                                     <i class="ri-line-chart-line me-1"></i> Track Progress
-                                </button>
+                                </a>
                                 <?php if(!empty($c->certificate)): ?>
                                     <a href="<?php echo site_url('student/certificate/'.$c->certificate->credential_id); ?>" class="btn btn-sp-accent text-white w-100" target="_blank">
                                         <i class="ri-award-line me-1"></i> Download PDF Certificate

@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlphaMindz — Kinetic Typography Opener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+:root {
+  --blue: #306287;
+  --green: #8BBD4F;
+  --pink: #FF719A;
+  --dark: #0F1A24;
+  --light: #FDFDFD;
+  --light-2: #F4F6F8;
+  --ink-dark: #14161A;
+  --ink-light: #FDFDFD;
+  --font-ui: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Playfair Display', Georgia, serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #060A0E;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  color: var(--ink-light);
+}
+
+/* 1920x1080 fixed stage */
+#stage {
+  position: fixed; left: 50%; top: 50%;
+  width: 1920px; height: 1080px;
+  transform: translate(-50%, -50%) scale(1);
+  overflow: hidden;
+  background: var(--dark);
+}
+#world {
+  position: absolute; inset: 0;
+  will-change: transform;
+}
+
+/* Multi-layer grainy gradient & drifting grid */
+.bg-dark {
+  position: absolute; inset: -120px;
+  background:
+    radial-gradient(60% 55% at 20% 25%, rgba(48, 98, 135, 0.38), transparent 65%),
+    radial-gradient(50% 50% at 82% 75%, rgba(255, 113, 154, 0.16), transparent 60%),
+    radial-gradient(45% 45% at 75% 20%, rgba(139, 189, 79, 0.14), transparent 60%),
+    var(--dark);
+}
+.bg-grid {
+  position: absolute; inset: -200px;
+  background-image:
+    linear-gradient(rgba(253, 253, 253, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(253, 253, 253, 0.04) 1px, transparent 1px);
+  background-size: 96px 96px;
+  will-change: transform;
+}
+.grain {
+  position: absolute; inset: 0; pointer-events: none; z-index: 50;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Light canvas for Scenes 5-6 */
+#light-canvas {
+  position: absolute; inset: 0;
+  background: linear-gradient(160deg, var(--light) 0%, var(--light-2) 100%);
+  clip-path: circle(0% at 50% 50%);
+  z-index: 15;
+}
+.light-blob {
+  position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.28; pointer-events: none;
+}
+.lb-1 { width: 760px; height: 760px; left: -180px; top: -180px; background: var(--blue); }
+.lb-2 { width: 680px; height: 680px; right: -140px; bottom: -160px; background: var(--green); }
+.lb-3 { width: 520px; height: 520px; left: 55%; top: 15%; background: var(--pink); opacity: 0.18; }
+
+/* Scene layers */
+.layer {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+#layer-dark { z-index: 10; }
+#layer-light { z-index: 20; }
+
+/* Typography */
+.k-line {
+  position: absolute;
+  font-size: 104px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+}
+.k-line.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 118px;
+}
+.k-line.peak {
+  font-size: 132px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.k-line.ink { color: var(--ink-dark); }
+.wd { display: inline-block; will-change: transform, opacity; }
+.hl-under {
+  position: relative; display: inline-block;
+}
+.hl-under .bar {
+  position: absolute; left: 0; right: 0; bottom: -6px; height: 10px;
+  border-radius: 5px; background: var(--pink);
+  transform: scaleX(0); transform-origin: left center;
+}
+
+/* Motion Graphics Elements */
+.prism-wrap {
+  position: absolute; width: 420px; height: 420px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0;
+}
+.orbit-node {
+  position: absolute; width: 22px; height: 22px; border-radius: 50%;
+  opacity: 0;
+}
+.ui-card {
+  position: absolute;
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 22, 26, 0.08);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px -15px rgba(48, 98, 135, 0.18);
+  padding: 28px 34px;
+  color: var(--ink-dark);
+  opacity: 0;
+}
+
+/* Brand Lockup */
+#brand-lockup {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+  opacity: 0;
+}
+#brand-lockup img {
+  height: 130px; width: auto; object-fit: contain;
+}
+#brand-title {
+  font-family: var(--font-display);
+  font-size: 112px; font-weight: 700;
+  color: var(--ink-dark);
+  letter-spacing: -0.02em;
+}
+#brand-sub {
+  font-family: var(--font-ui);
+  font-size: 38px; font-weight: 600;
+  color: var(--blue);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Debug scrub bar (?debug=1) */
+#debug-bar {
+  position: fixed; left: 24px; right: 24px; bottom: 20px; z-index: 9999;
+  display: none; align-items: center; gap: 16px;
+  background: rgba(15, 26, 36, 0.9); color: #fff;
+  padding: 12px 20px; border-radius: 12px; font-size: 14px;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+#debug-bar input { flex: 1; accent-color: var(--pink); }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="world">
+    <!-- Dark World -->
+    <div class="bg-dark"></div>
+    <div class="bg-grid" id="bg-grid"></div>
+
+    <div id="layer-dark" class="layer">
+      <!-- Scene 1: Hook -->
+      <div id="s1-text" class="k-line" style="top: 430px;">
+        <span class="wd">Learning</span> <span class="wd">shouldn't</span> <span class="wd">feel</span><br>
+        <span class="wd">like</span> <span class="wd" id="wd-guess" style="color: var(--pink);">guesswork</span>
+      </div>
+      <svg id="s1-frags" width="1920" height="1080" style="position:absolute;inset:0;opacity:0;">
+        <polygon points="340,280 370,260 365,295" fill="#FF719A" opacity="0.7"/>
+        <circle cx="1520" cy="340" r="14" fill="#8BBD4F" opacity="0.7"/>
+        <rect x="420" y="760" width="24" height="24" rx="4" fill="#306287" opacity="0.8" transform="rotate(25 432 772)"/>
+        <polygon points="1460,720 1495,745 1455,760" fill="#FF719A" opacity="0.65"/>
+      </svg>
+
+      <!-- Scene 2: Shift -->
+      <div id="s2-prism" class="prism-wrap" style="top: 230px;">
+        <svg viewBox="0 0 300 300" width="360" height="360">
+          <circle cx="150" cy="150" r="130" fill="none" stroke="rgba(253,253,253,0.12)" stroke-width="2" stroke-dasharray="10 10"/>
+          <polygon points="150,35 255,220 45,220" fill="none" stroke="#306287" stroke-width="6"/>
+          <polygon points="150,65 230,205 70,205" fill="none" stroke="#8BBD4F" stroke-width="4"/>
+          <polygon points="150,95 205,190 95,190" fill="rgba(255,113,154,0.22)" stroke="#FF719A" stroke-width="4"/>
+        </svg>
+      </div>
+      <div id="s2-text" class="k-line" style="top: 630px;">
+        <span class="wd">Every</span> <span class="wd">mind</span> <span class="wd">learns</span>
+        <span class="wd hl-under" id="wd-diff">differently<span class="bar" id="diff-bar"></span></span>
+      </div>
+
+      <!-- Scene 3: Core (Assess. Discover. Grow.) -->
+      <div id="s3-beat1" class="k-line display" style="top: 460px;">Assess.</div>
+      <div id="s3-beat2" class="k-line display" style="top: 460px; color: var(--green);">Discover.</div>
+      <div id="s3-beat3" class="k-line display" style="top: 460px; color: var(--pink);">Grow.</div>
+
+      <svg id="s3-gfx" width="1920" height="1080" style="position:absolute;inset:0;opacity:0;">
+        <!-- Radar / Compass / Arc -->
+        <polygon id="s3-radar" points="960,210 1090,305 1040,455 880,455 830,305" fill="rgba(48,98,135,0.25)" stroke="#306287" stroke-width="5"/>
+        <circle id="s3-compass" cx="960" cy="340" r="110" fill="none" stroke="#8BBD4F" stroke-width="5" stroke-dasharray="18 10" opacity="0"/>
+        <path id="s3-arc" d="M 760 440 Q 960 220 1180 280" fill="none" stroke="#FF719A" stroke-width="8" stroke-linecap="round" stroke-dasharray="520" stroke-dashoffset="520"/>
+      </svg>
+
+      <!-- Scene 4: Peak (Special Moment) -->
+      <div id="s4-text" class="k-line peak" style="top: 410px;">
+        <span class="wd">BUILT</span> <span class="wd">FOR</span><br>
+        <span class="wd" style="color: var(--green);">YOUR</span> <span class="wd" style="color: var(--pink);">POTENTIAL</span>
+      </div>
+      <div id="s4-nodes"></div>
+    </div>
+
+    <!-- Light World (Wiped in at 18s) -->
+    <div id="light-canvas">
+      <div class="light-blob lb-1"></div>
+      <div class="light-blob lb-2"></div>
+      <div class="light-blob lb-3"></div>
+
+      <div id="layer-light" class="layer">
+        <!-- Scene 5: Proof -->
+        <div id="s5-text" class="k-line ink" style="top: 440px; left: 160px; text-align: left; font-size: 92px;">
+          <span class="wd">Smart</span> <span class="wd" style="color: var(--blue);">assessments</span><br>
+          <span class="wd">&amp;</span> <span class="wd">guided</span> <span class="wd" style="color: var(--green);">courses</span>
+        </div>
+
+        <div id="s5-card1" class="ui-card" style="right: 200px; top: 280px; width: 460px;">
+          <div style="font-size:22px;font-weight:700;color:var(--blue);margin-bottom:14px;">ASSESSMENT MATCH</div>
+          <div style="display:flex;align-items:center;gap:24px;">
+            <svg width="90" height="90" viewBox="0 0 90 90">
+              <circle cx="45" cy="45" r="36" fill="none" stroke="#EAEDF1" stroke-width="10"/>
+              <circle cx="45" cy="45" r="36" fill="none" stroke="#8BBD4F" stroke-width="10" stroke-dasharray="226" stroke-dashoffset="34" stroke-linecap="round" transform="rotate(-90 45 45)"/>
+            </svg>
+            <div>
+              <div style="font-size:42px;font-weight:800;">94%</div>
+              <div style="font-size:20px;color:#64748B;">Aptitude Fit</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="s5-card2" class="ui-card" style="right: 260px; top: 560px; width: 420px;">
+          <div style="font-size:22px;font-weight:700;color:var(--pink);margin-bottom:10px;">LEARNING PATH</div>
+          <div style="font-size:26px;font-weight:600;">Personalized Modules ✓</div>
+        </div>
+
+        <!-- Scene 6: Brand Reveal -->
+        <div id="brand-lockup">
+          <img src="assets/images/logo.png" alt="AlphaMindz Logo" onerror="this.style.display='none'">
+          <div id="brand-title">AlphaMindz</div>
+          <div id="brand-sub">Unlock Your Edge</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="grain"></div>
+</div>
+
+<div id="sound-hint" style="position:fixed;top:24px;right:24px;z-index:9998;background:rgba(15,26,36,0.75);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid rgba(255,255,255,0.2);cursor:pointer;backdrop-filter:blur(6px);">🔊 Click for sound</div>
+
+<div id="debug-bar">
+  <button id="dbg-play" style="padding:4px 12px;cursor:pointer;">Play/Pause</button>
+  <input id="dbg-scrub" type="range" min="0" max="28" step="0.05" value="0">
+  <span id="dbg-time">0.00s / 28.00s</span>
+</div>
+
+<script>
+// 1. Responsive 1920x1080 stage scaling
+function fitStage() {
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  document.getElementById('stage').style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+window.addEventListener('resize', fitStage);
+fitStage();
+
+// 2. Deterministic Web Audio API Background Music (120 BPM uplifting ambient groove)
+let audioCtx = null;
+let musicStarted = false;
+let musicInterval = null;
+let stepIdx = 0;
+
+function initAudio() {
+  const hint = document.getElementById('sound-hint');
+  if (hint) hint.style.display = 'none';
+  if (musicStarted) {
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return;
+  }
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  musicStarted = true;
+
+  // Chords: Cmaj7 -> Am7 -> Fmaj7 -> G6
+  const chords = [
+    [261.63, 329.63, 392.00, 493.88],
+    [220.00, 261.63, 329.63, 392.00],
+    [174.61, 220.00, 261.63, 329.63],
+    [196.00, 246.94, 293.66, 329.63]
+  ];
+
+  function playNote(freq, dur, type, vol) {
+    if (!audioCtx || tl.paused()) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(vol, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playKick() {
+    if (!audioCtx || tl.paused()) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  // 16th-note pulse at 120 BPM = 125ms per step
+  musicInterval = setInterval(() => {
+    if (!audioCtx || tl.paused()) return;
+    const bar = Math.floor(stepIdx / 16) % chords.length;
+    const beat = stepIdx % 16;
+    const chord = chords[bar];
+
+    // Warm pad on beat 0
+    if (beat === 0) {
+      chord.forEach(f => playNote(f * 0.5, 1.8, 'sine', 0.045));
+    }
+    // Soft kick on 0, 4, 8, 12
+    if (beat % 4 === 0) {
+      playKick();
+    }
+    // Pluck arpeggio
+    if (beat % 2 === 0) {
+      const note = chord[(beat / 2) % chord.length];
+      playNote(note * (beat === 6 ? 2 : 1), 0.28, 'triangle', 0.06);
+    }
+    stepIdx++;
+  }, 125);
+}
+
+// Try autoplay; if blocked, start on first interaction
+initAudio();
+if (audioCtx && audioCtx.state === 'running') {
+  const hint = document.getElementById('sound-hint');
+  if (hint) hint.style.display = 'none';
+}
+window.addEventListener('pointerdown', initAudio);
+window.addEventListener('keydown', initAudio);
+
+// 3. Create 12 orbiting nodes for Scene 4
+const nodesContainer = document.getElementById('s4-nodes');
+const nodeColors = ['#306287', '#8BBD4F', '#FF719A'];
+for (let i = 0; i < 12; i++) {
+  const el = document.createElement('div');
+  el.className = 'orbit-node';
+  el.style.background = nodeColors[i % 3];
+  el.style.left = '949px';
+  el.style.top = '529px';
+  nodesContainer.appendChild(el);
+}
+
+// 4. Master GSAP Timeline (28.0s, deterministic)
+const params = new URLSearchParams(location.search);
+const isDebug = params.get('debug') === '1';
+const isClean = params.get('clean') === '1';
+
+const tl = gsap.timeline({
+  paused: isClean,
+  repeat: isClean ? 0 : -1,
+  onUpdate: () => {
+    const t = tl.time();
+    // Deterministic background grid drift
+    gsap.set('#bg-grid', { x: -t * 14, y: -t * 8 });
+    // Deterministic jitter on 'guesswork' between 1.4s and 3.6s
+    if (t > 1.4 && t < 3.6) {
+      gsap.set('#wd-guess', { x: Math.sin(t * 48) * 5, y: Math.cos(t * 37) * 3 });
+    } else {
+      gsap.set('#wd-guess', { x: 0, y: 0 });
+    }
+    if (isDebug) {
+      document.getElementById('dbg-scrub').value = t;
+      document.getElementById('dbg-time').textContent = `${t.toFixed(2)}s / 28.00s`;
+    }
+  }
+});
+
+// --- SCENE 1: HOOK (0.0 - 4.0s) ---
+tl.set('#s1-text', { opacity: 1 }, 0)
+  .from('#s1-text .wd', {
+    y: 70, opacity: 0, rotateX: -35, stagger: 0.12, duration: 0.7, ease: 'power3.out'
+  }, 0.2)
+  .to('#s1-frags', { opacity: 1, duration: 0.6, ease: 'power2.out' }, 0.8)
+  .to('#s1-text, #s1-frags', { x: -160, opacity: 0, duration: 0.45, ease: 'power3.in' }, 3.55);
+
+// --- SCENE 2: SHIFT (4.0 - 8.5s) ---
+tl.fromTo('#world', { x: 180 }, { x: 0, duration: 0.6, ease: 'power3.out' }, 4.0)
+  .to('#s2-prism', { opacity: 1, scale: 1, duration: 0.7, ease: 'back.out(1.4)' }, 4.1)
+  .to('#s2-prism svg', { rotation: 360, duration: 4.5, ease: 'none' }, 4.0)
+  .set('#s2-text', { opacity: 1 }, 4.3)
+  .from('#s2-text .wd', { y: 50, opacity: 0, stagger: 0.12, duration: 0.6, ease: 'power3.out' }, 4.3)
+  .to('#diff-bar', { scaleX: 1, duration: 0.55, ease: 'power3.inOut' }, 5.1)
+  .to('#s2-prism, #s2-text', { scale: 1.25, opacity: 0, duration: 0.45, ease: 'power2.in' }, 8.05);
+
+// --- SCENE 3: CORE (8.5 - 14.0s) ---
+tl.to('#s3-gfx', { opacity: 1, duration: 0.3 }, 8.5)
+  // Beat 1: Assess.
+  .fromTo('#s3-beat1', { y: -120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'back.out(1.6)' }, 8.6)
+  .fromTo('#s3-radar', { scale: 0.3, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.6)' }, 8.6)
+  .to('#s3-beat1, #s3-radar', { opacity: 0, duration: 0.25 }, 10.1)
+  // Beat 2: Discover.
+  .fromTo('#s3-beat2', { x: -220, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 10.35)
+  .to('#s3-compass', { opacity: 1, rotation: 180, transformOrigin: '50% 50%', duration: 1.2, ease: 'power2.out' }, 10.35)
+  .to('#s3-beat2, #s3-compass', { opacity: 0, duration: 0.25 }, 11.9)
+  // Beat 3: Grow.
+  .fromTo('#s3-beat3', { scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'power3.out' }, 12.15)
+  .to('#s3-arc', { strokeDashoffset: 0, duration: 0.8, ease: 'power2.out' }, 12.15)
+  .to('#s3-beat3, #s3-gfx', { opacity: 0, duration: 0.35 }, 13.65);
+
+// --- SCENE 4: PEAK / SPECIAL MOMENT (14.0 - 19.0s) ---
+tl.set('#s4-text', { opacity: 1 }, 14.0)
+  .from('#s4-text .wd', { scale: 0.5, opacity: 0, stagger: 0.14, duration: 0.6, ease: 'back.out(1.5)' }, 14.1)
+  .to('#s4-text', { scale: 1.08, duration: 2.2, ease: 'none' }, 14.8)
+  // Orbiting nodes burst
+  .to('.orbit-node', {
+    opacity: 1,
+    x: (i) => Math.cos((i / 12) * Math.PI * 2) * 440,
+    y: (i) => Math.sin((i / 12) * Math.PI * 2) * 260,
+    scale: 1.4,
+    duration: 1.1,
+    stagger: 0.03,
+    ease: 'power3.out'
+  }, 15.6)
+  .to('.orbit-node', { x: 0, y: 0, scale: 0.2, opacity: 0, duration: 0.55, ease: 'power3.in' }, 17.3)
+  .to('#s4-text', { opacity: 0, duration: 0.3 }, 17.6)
+  // Wipe to Light Canvas
+  .to('#light-canvas', { clipPath: 'circle(150% at 50% 50%)', duration: 0.9, ease: 'power3.inOut' }, 17.9);
+
+// --- SCENE 5: PROOF (19.0 - 23.5s) ---
+tl.set('#s5-text', { opacity: 1 }, 19.0)
+  .from('#s5-text .wd', { y: 50, opacity: 0, stagger: 0.1, duration: 0.6, ease: 'power3.out' }, 19.1)
+  .fromTo('#s5-card1', { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 19.4)
+  .fromTo('#s5-card2', { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 19.75)
+  .to('#s5-text, #s5-card1, #s5-card2', { y: -60, opacity: 0, duration: 0.45, ease: 'power2.in' }, 23.0);
+
+// --- SCENE 6: BRAND REVEAL (23.5 - 28.0s) ---
+tl.fromTo('#brand-lockup', { scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: 'power3.out' }, 23.6)
+  .to('#brand-lockup', { opacity: 0, duration: 0.4 }, 27.6);
+
+// 5. Controls: R = restart, Space = pause/resume, ?debug=1
+if (isDebug) {
+  const bar = document.getElementById('debug-bar');
+  bar.style.display = 'flex';
+  document.getElementById('dbg-play').onclick = () => tl.paused(!tl.paused());
+  document.getElementById('dbg-scrub').oninput = (e) => {
+    tl.pause(parseFloat(e.target.value));
+  };
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    tl.paused(!tl.paused());
+  } else if (e.key === 'r' || e.key === 'R') {
+    stepIdx = 0;
+    tl.restart();
+  }
+});
+</script>
+</body>
+</html>

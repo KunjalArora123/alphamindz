@@ -57,8 +57,9 @@
             <div style="flex: 1; min-width: 160px;">
                 <label for="status" style="font-weight: 600; color: #343a40; display: block; margin-bottom: 6px;"><i class="ri-eye-line"></i> Status</label>
                 <select id="status" name="status" style="width: 100%; padding: 9px 12px; border: 1px solid #ced4da; border-radius: 6px; background-color: #fff;">
-                    <option value="active" <?php echo (isset($item) && $item->status === 'active') ? 'selected' : ''; ?>>Active</option>
-                    <option value="inactive" <?php echo (isset($item) && $item->status === 'inactive') ? 'selected' : ''; ?>>Inactive</option>
+                    <option value="active" <?php echo (isset($item) && $item->status === 'active') ? 'selected' : ''; ?>>Active (Visible)</option>
+                    <option value="inactive" <?php echo (isset($item) && $item->status === 'inactive') ? 'selected' : ''; ?>>Inactive (Hidden)</option>
+                    <option value="archived" <?php echo (isset($item) && $item->status === 'archived') ? 'selected' : ''; ?>>Archived</option>
                 </select>
             </div>
         </div>

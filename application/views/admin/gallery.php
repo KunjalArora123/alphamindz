@@ -2,10 +2,26 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
         <div>
             <h2 style="margin: 0; color: #2c3e50;"><i class="ri-gallery-line"></i> Manage Gallery Media</h2>
-            <div style="margin-top: 6px; display: flex; gap: 8px;">
-                <a href="<?php echo site_url('admin/gallery'); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo empty($current_type) ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>">All</a>
-                <a href="<?php echo site_url('admin/gallery?type=photo'); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_type === 'photo') ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>"><i class="ri-image-line"></i> Photos</a>
-                <a href="<?php echo site_url('admin/gallery?type=video'); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_type === 'video') ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>"><i class="ri-video-line"></i> Videos</a>
+            <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <?php 
+                    $type_param = !empty($current_type) ? '&type=' . $current_type : '';
+                    $filter_param = ($current_filter !== 'active_only') ? '&filter=' . $current_filter : '';
+                ?>
+                <!-- Type Filter Pills -->
+                <span style="font-size: 12px; font-weight: 700; color: #64748b; margin-right: 2px;">Type:</span>
+                <a href="<?php echo site_url('admin/gallery' . ($filter_param ? '?' . ltrim($filter_param, '&') : '')); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo empty($current_type) ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>">All</a>
+                <a href="<?php echo site_url('admin/gallery?type=photo' . $filter_param); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_type === 'photo') ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>"><i class="ri-image-line"></i> Photos</a>
+                <a href="<?php echo site_url('admin/gallery?type=video' . $filter_param); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_type === 'video') ? 'background: #2563eb; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>"><i class="ri-video-line"></i> Videos</a>
+
+                <span style="border-left: 1px solid #cbd5e1; height: 18px; margin: 0 4px;"></span>
+
+                <!-- Archive Filter Pills -->
+                <span style="font-size: 12px; font-weight: 700; color: #64748b; margin-right: 2px;">View:</span>
+                <a href="<?php echo site_url('admin/gallery' . ($type_param ? '?' . ltrim($type_param, '&') : '')); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_filter === 'active_only') ? 'background: #0f172a; color: #fff;' : 'background: #e2e8f0; color: #475569;'; ?>">Active / Published</a>
+                <a href="<?php echo site_url('admin/gallery?filter=archived' . $type_param); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_filter === 'archived') ? 'background: #d97706; color: #fff;' : 'background: #fef3c7; color: #b45309;'; ?> display: inline-flex; align-items: center; gap: 4px;">
+                    <i class="ri-archive-line"></i> Archived (<?php echo (int)$archived_count; ?>)
+                </a>
+                <a href="<?php echo site_url('admin/gallery?filter=all' . $type_param); ?>" style="padding: 4px 12px; border-radius: 20px; font-size: 13px; text-decoration: none; font-weight: 600; <?php echo ($current_filter === 'all') ? 'background: #475569; color: #fff;' : 'background: #f1f5f9; color: #64748b;'; ?>">Show All</a>
             </div>
         </div>
         
@@ -82,25 +98,40 @@
                                 <?php echo $item->sort_order; ?>
                             </td>
                             <td style="padding: 12px;">
-                                <a href="<?php echo site_url('admin/toggle_gallery_status/'.$item->id); ?>" style="text-decoration: none;" title="Toggle Status">
-                                    <?php if($item->status === 'active'): ?>
-                                        <span style="background-color: #d4edda; color: #155724; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-                                            <i class="ri-checkbox-circle-fill"></i> Active
-                                        </span>
-                                    <?php else: ?>
-                                        <span style="background-color: #f8d7da; color: #721c24; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-                                            <i class="ri-close-circle-fill"></i> Inactive
-                                        </span>
-                                    <?php endif; ?>
-                                </a>
+                                <?php if($item->status === 'archived'): ?>
+                                    <span style="background-color: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
+                                        <i class="ri-archive-line"></i> Archived
+                                    </span>
+                                <?php else: ?>
+                                    <a href="<?php echo site_url('admin/toggle_gallery_status/'.$item->id); ?>" style="text-decoration: none;" title="Toggle Status">
+                                        <?php if($item->status === 'active'): ?>
+                                            <span style="background-color: #d4edda; color: #155724; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                                                <i class="ri-checkbox-circle-fill"></i> Active
+                                            </span>
+                                        <?php else: ?>
+                                            <span style="background-color: #f8d7da; color: #721c24; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                                                <i class="ri-close-circle-fill"></i> Inactive
+                                            </span>
+                                        <?php endif; ?>
+                                    </a>
+                                <?php endif; ?>
                             </td>
                             <td style="padding: 12px; color: #6c757d; font-size: 13px;">
                                 <?php echo date('M d, Y', strtotime($item->created_at)); ?>
                             </td>
-                            <td style="padding: 12px; text-align: right;">
+                            <td style="padding: 12px; text-align: right; white-space: nowrap;">
+                                <?php if($item->status === 'archived'): ?>
+                                    <a href="<?php echo site_url('admin/restore_gallery_item/'.$item->id); ?>" style="color: #27ae60; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Restore to Gallery" onclick="return confirm('Restore this photo/media back to active gallery?');">
+                                        <i class="ri-refresh-line"></i>
+                                    </a>
+                                <?php else: ?>
+                                    <a href="<?php echo site_url('admin/archive_gallery_item/'.$item->id); ?>" style="color: #d97706; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Archive Photo/Media" onclick="return confirm('Archive this item? It will be hidden from the public website gallery.');">
+                                        <i class="ri-archive-line"></i>
+                                    </a>
+                                <?php endif; ?>
                                 <a href="<?php echo site_url('gallery'); ?>" target="_blank" style="color: #6c757d; text-decoration: none; margin-right: 12px; font-size: 18px;" title="View Live Gallery"><i class="ri-external-link-line"></i></a>
                                 <a href="<?php echo site_url('admin/edit_gallery_item/'.$item->id); ?>" style="color: #3498db; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Edit Media"><i class="ri-edit-line"></i></a>
-                                <a href="<?php echo site_url('admin/delete_gallery_item/'.$item->id); ?>" style="color: #e74c3c; text-decoration: none; font-size: 18px;" title="Delete Media" onclick="return confirm('Are you sure you want to delete this media item?');"><i class="ri-delete-bin-line"></i></a>
+                                <a href="<?php echo site_url('admin/delete_gallery_item/'.$item->id); ?>" style="color: #e74c3c; text-decoration: none; font-size: 18px;" title="Delete Media" onclick="return confirm('Are you sure you want to permanently delete this media item?');"><i class="ri-delete-bin-line"></i></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

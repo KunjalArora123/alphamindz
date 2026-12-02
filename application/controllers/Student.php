@@ -88,6 +88,21 @@ class Student extends CI_Controller {
             `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX `idx_notice_status_date` (`status`, `publish_date`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $this->db->query("CREATE TABLE IF NOT EXISTS `student_course_progress` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT NOT NULL,
+            `course_id` INT NOT NULL,
+            `session_date` DATE NOT NULL,
+            `hours_completed` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+            `notes` VARCHAR(255) NULL,
+            `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            `created_by` INT NULL,
+            `updated_by` INT NULL,
+            INDEX `idx_user_course` (`user_id`, `course_id`),
+            INDEX `idx_session_date` (`session_date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     }
 
     public function index() {
@@ -133,8 +148,25 @@ class Student extends CI_Controller {
             $certificates[$cr->course_id] = $cr;
         }
 
+        // Fetch progress logs and tier total hours for each enrolled course
+        $this->db->where('user_id', $user_id);
+        $progress_rows = $this->db->get('student_course_progress')->result();
+        $completed_hours_by_course = array();
+        foreach ($progress_rows as $pr) {
+            if (!isset($completed_hours_by_course[$pr->course_id])) {
+                $completed_hours_by_course[$pr->course_id] = 0.0;
+            }
+            $completed_hours_by_course[$pr->course_id] += (float)$pr->hours_completed;
+        }
+
         foreach ($enrolled_courses as &$ec) {
             $ec->certificate = isset($certificates[$ec->id]) ? $certificates[$ec->id] : null;
+
+            // Tier duration in hours
+            $tier_row = $this->db->get_where('course_tiers', array('course_id' => $ec->id, 'tier_key' => $ec->tier_key))->row();
+            $ec->total_hours = ($tier_row && !empty($tier_row->delivery_policy)) ? (int)$tier_row->delivery_policy : 0;
+            $ec->completed_hours = isset($completed_hours_by_course[$ec->id]) ? $completed_hours_by_course[$ec->id] : 0.0;
+            $ec->progress_percentage = ($ec->total_hours > 0) ? min(100, round(($ec->completed_hours / $ec->total_hours) * 100)) : 0;
         }
         $data['enrolled_courses'] = $enrolled_courses;
 
@@ -177,8 +209,25 @@ class Student extends CI_Controller {
             $certificates[$cr->course_id] = $cr;
         }
 
+        // Fetch progress logs and tier total hours for each enrolled course
+        $this->db->where('user_id', $user_id);
+        $progress_rows = $this->db->get('student_course_progress')->result();
+        $completed_hours_by_course = array();
+        foreach ($progress_rows as $pr) {
+            if (!isset($completed_hours_by_course[$pr->course_id])) {
+                $completed_hours_by_course[$pr->course_id] = 0.0;
+            }
+            $completed_hours_by_course[$pr->course_id] += (float)$pr->hours_completed;
+        }
+
         foreach ($enrolled_courses as &$ec) {
             $ec->certificate = isset($certificates[$ec->id]) ? $certificates[$ec->id] : null;
+
+            // Tier duration in hours
+            $tier_row = $this->db->get_where('course_tiers', array('course_id' => $ec->id, 'tier_key' => $ec->tier_key))->row();
+            $ec->total_hours = ($tier_row && !empty($tier_row->delivery_policy)) ? (int)$tier_row->delivery_policy : 0;
+            $ec->completed_hours = isset($completed_hours_by_course[$ec->id]) ? $completed_hours_by_course[$ec->id] : 0.0;
+            $ec->progress_percentage = ($ec->total_hours > 0) ? min(100, round(($ec->completed_hours / $ec->total_hours) * 100)) : 0;
         }
         $data['enrolled_courses'] = $enrolled_courses;
 
@@ -373,6 +422,66 @@ class Student extends CI_Controller {
 
         $this->load->view('student/includes/header', array('title' => $course->title . ' | Student Panel'));
         $this->load->view('student/course_view', $data);
+        $this->load->view('student/includes/footer');
+    }
+
+    public function course_progress($course_id) {
+        $user_id = (int)$this->session->userdata('user_id');
+        if (!$user_id) {
+            redirect('auth/login');
+        }
+
+        $this->_ensure_enrollment_tables();
+
+        $course_id = (int)$course_id;
+
+        // Check enrollment
+        $enrollment = $this->db->get_where('user_enrollments', array(
+            'user_id' => $user_id,
+            'entity_id' => $course_id,
+            'entity_type' => 'course'
+        ))->row();
+
+        if (!$enrollment) {
+            $this->session->set_flashdata('error', 'You are not enrolled in this course.');
+            redirect('student/courses');
+            return;
+        }
+
+        $course = $this->db->get_where('courses', array('id' => $course_id))->row();
+        if (!$course) {
+            show_404();
+            return;
+        }
+
+        // Tier total hours
+        $tier = $this->db->get_where('course_tiers', array(
+            'course_id' => $course_id,
+            'tier_key' => $enrollment->tier_key
+        ))->row();
+        $total_hours = ($tier && !empty($tier->delivery_policy)) ? (int)$tier->delivery_policy : 0;
+
+        // Logged hours
+        $this->db->where('user_id', $user_id);
+        $this->db->where('course_id', $course_id);
+        $this->db->order_by('session_date', 'DESC');
+        $this->db->order_by('id', 'DESC');
+        $progress_logs = $this->db->get('student_course_progress')->result();
+
+        $completed_hours = 0.0;
+        foreach ($progress_logs as $log) {
+            $completed_hours += (float)$log->hours_completed;
+        }
+
+        $data['course'] = $course;
+        $data['enrollment'] = $enrollment;
+        $data['tier'] = $tier;
+        $data['total_hours'] = $total_hours;
+        $data['completed_hours'] = $completed_hours;
+        $data['progress_logs'] = $progress_logs;
+
+        $this->load->view('student/includes/header', array('title' => 'Course Progress: ' . $course->title . ' | AlphaMindz'));
+        $this->load->view('student/progress', $data);
         $this->load->view('student/includes/footer');
     }
 }

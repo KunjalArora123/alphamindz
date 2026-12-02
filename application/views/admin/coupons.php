@@ -67,6 +67,7 @@
                     <tr style="background-color: #f8fafc; border-bottom: 2px solid #e2e8f0; font-size: 13px; color: #475569;">
                         <th style="padding: 14px 16px; text-align: left;">Coupon Code</th>
                         <th style="padding: 14px 16px; text-align: left;">Discount (How much OFF)</th>
+                        <th style="padding: 14px 16px; text-align: left;">Visibility</th>
                         <th style="padding: 14px 16px; text-align: left;">Min Spend Required</th>
                         <th style="padding: 14px 16px; text-align: left;">Valid Till</th>
                         <th style="padding: 14px 16px; text-align: center;">Times Used</th>
@@ -101,6 +102,19 @@
                             <?php else: ?>
                                 <span style="display: inline-flex; align-items: center; gap: 5px; background: #f0fdf4; color: #16a34a; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 13px;">
                                     <i class="ri-money-rupee-circle-line"></i> ₹<?php echo number_format($c->discount_value, 2); ?> OFF
+                                </span>
+                            <?php endif; ?>
+                        </td>
+
+                        <!-- Visibility -->
+                        <td style="padding: 14px 16px;">
+                            <?php if(isset($c->visibility) && $c->visibility === 'private'): ?>
+                                <span style="display: inline-flex; align-items: center; gap: 4px; background: #f5f3ff; color: #7c3aed; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 12px; border: 1px solid #ddd6fe;">
+                                    <i class="ri-lock-line"></i> Private
+                                </span>
+                            <?php else: ?>
+                                <span style="display: inline-flex; align-items: center; gap: 4px; background: #e0f2fe; color: #0284c7; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 12px; border: 1px solid #bae6fd;">
+                                    <i class="ri-global-line"></i> Public
                                 </span>
                             <?php endif; ?>
                         </td>

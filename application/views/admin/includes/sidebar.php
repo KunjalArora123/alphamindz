@@ -3,7 +3,18 @@
         <div class="sidebar-header" style="text-align: center; padding: 16px 10px;">
             <img src="<?php echo base_url('assets/images/logo.png?v='.filemtime(FCPATH.'assets/images/logo.png')); ?>" alt="AlphaMindz" style="height: 38px; width: auto; background: #ffffff; padding: 4px 10px; border-radius: 6px;">
         </div>
-        <ul class="sidebar-menu">
+
+        <!-- Sidebar Tools Search Box -->
+        <div class="sidebar-search" style="padding: 10px 14px 4px 14px; position: relative;">
+            <div style="position: relative; display: flex; align-items: center;">
+                <i class="ri-search-line" style="position: absolute; left: 10px; color: #94a3b8; font-size: 14px; pointer-events: none;"></i>
+                <input type="text" id="adminSidebarSearch" placeholder="Search menu / tools..." autocomplete="off" style="width: 100%; padding: 7px 28px 7px 30px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; color: #fff; font-size: 12.5px; outline: none; transition: all 0.2s; box-sizing: border-box;" onfocus="this.style.background='rgba(255,255,255,0.14)'; this.style.borderColor='#38bdf8';" onblur="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(255,255,255,0.15)';">
+                <button type="button" id="clearSidebarSearch" style="position: absolute; right: 8px; background: none; border: none; color: #94a3b8; cursor: pointer; display: none; padding: 2px; font-size: 13px;" onclick="clearAdminSearch()"><i class="ri-close-line"></i></button>
+            </div>
+            <div id="sidebarSearchCount" style="display: none; font-size: 11px; color: #38bdf8; padding: 4px 4px 0 4px; font-weight: 600;"></div>
+        </div>
+
+        <ul class="sidebar-menu" id="adminSidebarMenu">
             <li>
                 <a href="<?php echo site_url('admin/dashboard'); ?>" class="<?php echo ($this->uri->segment(2) == 'dashboard' || $this->uri->segment(2) == '') ? 'active' : ''; ?>">
                     <i class="ri-dashboard-line"></i> Dashboard
@@ -12,6 +23,11 @@
             <li>
                 <a href="<?php echo site_url('admin/courses'); ?>" class="<?php echo ($this->uri->segment(2) == 'courses' || $this->uri->segment(2) == 'add_course' || $this->uri->segment(2) == 'edit_course') ? 'active' : ''; ?>">
                     <i class="ri-book-open-line"></i> Courses
+                </a>
+            </li>
+            <li>
+                <a href="<?php echo site_url('admin/course_progress'); ?>" class="<?php echo ($this->uri->segment(2) == 'course_progress' || $this->uri->segment(2) == 'manage_progress') ? 'active' : ''; ?>">
+                    <i class="ri-time-line"></i> Course Progress
                 </a>
             </li>
             <li>
@@ -27,6 +43,11 @@
             <li>
                 <a href="<?php echo site_url('admin/appeared_tests'); ?>" class="<?php echo ($this->uri->segment(2) == 'appeared_tests') ? 'active' : ''; ?>">
                     <i class="ri-file-paper-2-line"></i> Appeared Tests
+                </a>
+            </li>
+            <li>
+                <a href="<?php echo site_url('admin/summary_report'); ?>" class="<?php echo ($this->uri->segment(2) == 'summary_report') ? 'active' : ''; ?>">
+                    <i class="ri-file-chart-line"></i> Summary report
                 </a>
             </li>
             <li>

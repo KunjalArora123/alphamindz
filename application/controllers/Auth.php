@@ -176,11 +176,15 @@ class Auth extends CI_Controller {
                     'reset_token_expires' => $expires
                 ));
 
-                // Send email
-                $reset_link = site_url('auth/reset_password/' . $token);
+                // Send email using production SITE_URL
+                $prod_url = isset($_SERVER['SITE_URL']) && !empty($_SERVER['SITE_URL']) ? $_SERVER['SITE_URL'] : (getenv('SITE_URL') ?: 'https://alphamindz.com/');
+                $reset_link = rtrim($prod_url, '/') . '/auth/reset_password/' . $token;
 
-                $this->load->config('email');
+                $config = array();
+                include(APPPATH . 'config/email.php');
                 $this->load->library('email');
+                $this->email->initialize($config);
+                $this->email->set_newline("\r\n");
 
                 $from_email = isset($_SERVER['FROM_EMAIL']) ? $_SERVER['FROM_EMAIL'] : (getenv('FROM_EMAIL') ?: 'no-reply@alphamindz.com');
                 $from_name  = isset($_SERVER['FROM_NAME']) ? $_SERVER['FROM_NAME'] : (getenv('FROM_NAME') ?: 'AlphaMindz');
@@ -218,7 +222,11 @@ class Auth extends CI_Controller {
                 $this->email->message($message);
 
                 if (!$this->email->send()) {
-                    log_message('error', 'Email send error: ' . $this->email->print_debugger(array('headers')));
+                    $err = $this->email->print_debugger(array('headers', 'subject', 'body'));
+                    log_message('error', 'Email send error: ' . $err);
+                    $this->session->set_flashdata('error', 'Unable to send password reset email right now. Please try again later.');
+                    redirect('auth/forgot_password');
+                    return;
                 }
             }
 

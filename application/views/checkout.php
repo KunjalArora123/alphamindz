@@ -157,6 +157,61 @@
 
                 <hr style="border: none; border-top: 1px solid #e9ecef; margin: 15px 0;">
 
+                <!-- Coupon Section in Checkout -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+                    <div style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                        <i class="ri-coupon-3-line" style="color: #2563eb;"></i> Coupon Code
+                    </div>
+
+                    <?php if(!empty($applied_coupon)): ?>
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 8px 10px; border-radius: 6px;">
+                            <div>
+                                <span style="font-family: monospace; font-weight: 700; color: #047857; font-size: 0.9rem;">
+                                    <?php echo htmlspecialchars($applied_coupon['code']); ?>
+                                </span>
+                                <span style="font-size: 0.75rem; color: #059669; display: block;">
+                                    Applied: -₹<?php echo number_format($discount, 2); ?>
+                                </span>
+                            </div>
+                            <button type="button" onclick="removeCheckoutCoupon()" style="background: none; border: none; color: #dc2626; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                Remove
+                            </button>
+                        </div>
+                    <?php else: ?>
+                        <div style="display: flex; gap: 6px;">
+                            <input type="text" id="checkoutCouponInput" placeholder="Enter coupon" style="flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; text-transform: uppercase; font-family: monospace; font-weight: 700; outline: none;">
+                            <button type="button" onclick="applyCheckoutCoupon()" id="btnApplyCheckoutCoupon" style="background: #2563eb; color: #ffffff; border: none; padding: 8px 14px; border-radius: 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                Apply
+                            </button>
+                        </div>
+                        <div id="checkoutCouponMsg" style="font-size: 0.78rem; margin-top: 6px; display: none;"></div>
+                    <?php endif; ?>
+
+                    <!-- Public available coupons chips -->
+                    <?php if(!empty($public_coupons) && empty($applied_coupon)): ?>
+                        <div style="margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 8px;">
+                            <span style="font-size: 0.75rem; color: #64748b; font-weight: 600; display: block; margin-bottom: 6px;">Available Coupons (Click to apply):</span>
+                            <div style="display: flex; flex-direction: column; gap: 6px;">
+                                <?php foreach($public_coupons as $pc): ?>
+                                    <div style="background: #ffffff; border: 1px dashed #93c5fd; border-radius: 6px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center;">
+                                        <div>
+                                            <span style="font-family: monospace; font-weight: 700; color: #1d4ed8; font-size: 0.82rem; background: #eff6ff; padding: 2px 4px; border-radius: 4px;">
+                                                <?php echo htmlspecialchars($pc->code); ?>
+                                            </span>
+                                            <span style="font-size: 0.75rem; font-weight: 600; color: #16a34a; margin-left: 4px;">
+                                                <?php echo ($pc->discount_type === 'percentage') ? floatval($pc->discount_value) . '% OFF' : '₹' . number_format($pc->discount_value, 2) . ' OFF'; ?>
+                                            </span>
+                                        </div>
+                                        <button type="button" onclick="applyCouponDirectly('<?php echo htmlspecialchars($pc->code); ?>')" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; border-radius: 4px; padding: 3px 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">
+                                            Apply
+                                        </button>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
                 <div style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #64748b; font-size: 0.9rem;">
                     <span>Subtotal</span>
                     <span style="font-weight: 600; color: #2c3e50;">₹<?php echo number_format($subtotal, 2); ?></span>
@@ -274,6 +329,74 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+function applyCheckoutCoupon() {
+    var input = document.getElementById('checkoutCouponInput');
+    if (!input) return;
+    var code = input.value.trim();
+    if (!code) {
+        var msg = document.getElementById('checkoutCouponMsg');
+        if (msg) {
+            msg.style.display = 'block';
+            msg.style.color = '#dc2626';
+            msg.innerText = 'Please enter a coupon code';
+        }
+        return;
+    }
+    applyCouponDirectly(code);
+}
+
+function applyCouponDirectly(code) {
+    var msg = document.getElementById('checkoutCouponMsg');
+    var btn = document.getElementById('btnApplyCheckoutCoupon');
+    if (btn) btn.disabled = true;
+
+    var formData = new FormData();
+    formData.append('coupon_code', code);
+
+    fetch('<?php echo site_url("cart/apply_coupon"); ?>', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (data.status === 'success') {
+            window.location.reload();
+        } else {
+            if (btn) btn.disabled = false;
+            if (msg) {
+                msg.style.display = 'block';
+                msg.style.color = '#dc2626';
+                msg.innerText = data.message || 'Invalid coupon code';
+            } else {
+                alert(data.message || 'Invalid coupon code');
+            }
+        }
+    })
+    .catch(function(err) {
+        if (btn) btn.disabled = false;
+        console.error('Coupon apply error:', err);
+    });
+}
+
+function removeCheckoutCoupon() {
+    fetch('<?php echo site_url("cart/remove_coupon"); ?>', {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(function(res) { return res.json(); })
+    .then(function() {
+        window.location.reload();
+    })
+    .catch(function() {
+        window.location.reload();
+    });
+}
 </script>
 
 <style>

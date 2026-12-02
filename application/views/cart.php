@@ -146,6 +146,37 @@
                             <div id="couponMsg" style="margin-top: 8px; font-size: 0.82rem; display: none;"></div>
                         </div>
                     <?php endif; ?>
+
+                    <!-- Public Available Coupons List -->
+                    <?php if(!empty($public_coupons) && empty($applied_coupon)): ?>
+                        <div style="margin-top: 14px; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
+                            <div style="font-size: 0.8rem; font-weight: 700; color: #1e3a8a; margin-bottom: 8px; display: flex; align-items: center; gap: 4px;">
+                                <i class="ri-gift-line" style="color: #2563eb;"></i> Available Offers & Coupons:
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <?php foreach($public_coupons as $pc): ?>
+                                    <div style="background: #ffffff; border: 1px dashed #93c5fd; border-radius: 6px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;">
+                                        <div>
+                                            <span style="font-family: monospace; font-weight: 700; color: #1d4ed8; font-size: 0.88rem; background: #eff6ff; padding: 2px 6px; border-radius: 4px;">
+                                                <?php echo htmlspecialchars($pc->code); ?>
+                                            </span>
+                                            <span style="font-size: 0.78rem; font-weight: 600; color: #16a34a; margin-left: 6px;">
+                                                <?php echo ($pc->discount_type === 'percentage') ? floatval($pc->discount_value) . '% OFF' : '₹' . number_format($pc->discount_value, 2) . ' OFF'; ?>
+                                            </span>
+                                            <?php if(!empty($pc->min_spend) && floatval($pc->min_spend) > 0): ?>
+                                                <span style="font-size: 0.72rem; color: #64748b; display: block; margin-top: 2px;">
+                                                    Min spend: ₹<?php echo number_format($pc->min_spend, 2); ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <button type="button" onclick="selectAndApplyCoupon('<?php echo htmlspecialchars($pc->code); ?>')" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; border-radius: 4px; padding: 4px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer;">
+                                            Apply
+                                        </button>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div style="display: flex; justify-content: space-between; margin-bottom: 12px; color: #6c757d; font-size: 0.95rem;">
@@ -260,6 +291,14 @@ function removeCoupon() {
     .catch(err => {
         window.location.href = '<?php echo site_url("cart/remove_coupon"); ?>';
     });
+}
+
+function selectAndApplyCoupon(code) {
+    var codeInput = document.getElementById('couponCodeInput');
+    if (codeInput) {
+        codeInput.value = code;
+    }
+    applyCoupon();
 }
 
 function updateQty(key, newQty) {

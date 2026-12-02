@@ -60,6 +60,7 @@
                             <td style="padding: 12px; text-align: right;">
                                 <a href="<?php echo site_url('admin/course_materials/'.$course->id); ?>" style="color: #dc2626; text-decoration: none; margin-right: 12px; font-size: 19px;" title="Upload & Manage PDF Materials"><i class="ri-file-pdf-2-line"></i></a>
                                 <a href="<?php echo site_url('admin/enroll_students/'.$course->id); ?>" style="color: #27ae60; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Enroll Students"><i class="ri-user-add-line"></i></a>
+                                <a href="<?php echo site_url('admin/course_progress?course_id='.$course->id); ?>" style="color: #8b5cf6; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Track Student Progress"><i class="ri-time-line"></i></a>
                                 <a href="<?php echo site_url('admin/edit_course/'.$course->id); ?>" style="color: #3498db; text-decoration: none; margin-right: 12px; font-size: 18px;" title="Edit"><i class="ri-edit-line"></i></a>
                                 <a href="<?php echo site_url('admin/delete_course/'.$course->id); ?>" style="color: #e74c3c; text-decoration: none; font-size: 18px;" title="Delete" onclick="return confirm('Are you sure you want to delete this course?');"><i class="ri-delete-bin-line"></i></a>
                             </td>

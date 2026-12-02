@@ -110,8 +110,8 @@
                                 'badge' => 'BASIC',
                                 'price' => isset($tiers['basic']->price) ? $tiers['basic']->price : (isset($course->price) ? $course->price : '499'),
                                 'desc' => isset($tiers['basic']->description) ? $tiers['basic']->description : 'Tier 1 (Basic) PDF Modules',
-                                'delivery' => isset($tiers['basic']->delivery_policy) ? $tiers['basic']->delivery_policy : 'Strictly View-Only: Rendered inside embedded canvas. Direct download, printing, right-click, and text scraping disabled.',
-                                'ebook' => isset($tiers['basic']->ebook_policy) ? $tiers['basic']->ebook_policy : 'Downloadable PDFs: All purchased standalone E-Books are directly downloadable to user devices.',
+                                'delivery' => isset($tiers['basic']->delivery_policy) ? $tiers['basic']->delivery_policy : '20',
+                                'ebook' => isset($tiers['basic']->ebook_policy) ? $tiers['basic']->ebook_policy : '',
                                 'enabled' => true
                             ),
                             'standard' => array(
@@ -120,8 +120,8 @@
                                 'badge' => 'STANDARD',
                                 'price' => isset($tiers['standard']->price) ? $tiers['standard']->price : '999',
                                 'desc' => isset($tiers['standard']->description) ? $tiers['standard']->description : 'Tier 1 (Basic) + Tier 2 (Standard) Modules',
-                                'delivery' => isset($tiers['standard']->delivery_policy) ? $tiers['standard']->delivery_policy : 'Strictly View-Only: Session-authenticated streaming via signed URLs.',
-                                'ebook' => isset($tiers['standard']->ebook_policy) ? $tiers['standard']->ebook_policy : 'Downloadable PDFs: All purchased standalone E-Books are directly downloadable to user devices.',
+                                'delivery' => isset($tiers['standard']->delivery_policy) ? $tiers['standard']->delivery_policy : '36',
+                                'ebook' => isset($tiers['standard']->ebook_policy) ? $tiers['standard']->ebook_policy : '',
                                 'enabled' => true
                             ),
                             'advanced' => array(
@@ -130,8 +130,8 @@
                                 'badge' => 'ADVANCED',
                                 'price' => isset($tiers['advanced']->price) ? $tiers['advanced']->price : '1499',
                                 'desc' => isset($tiers['advanced']->description) ? $tiers['advanced']->description : 'Tier 1 (Basic) + Tier 2 (Standard) + Tier 3 (Advanced)',
-                                'delivery' => isset($tiers['advanced']->delivery_policy) ? $tiers['advanced']->delivery_policy : 'Strictly View-Only: Cryptographically signed temporary streaming tokens.',
-                                'ebook' => isset($tiers['advanced']->ebook_policy) ? $tiers['advanced']->ebook_policy : 'Downloadable PDFs: All purchased standalone E-Books are directly downloadable to user devices.',
+                                'delivery' => isset($tiers['advanced']->delivery_policy) ? $tiers['advanced']->delivery_policy : '60',
+                                'ebook' => isset($tiers['advanced']->ebook_policy) ? $tiers['advanced']->ebook_policy : '',
                                 'enabled' => true
                             ),
                             'premium' => array(
@@ -140,8 +140,8 @@
                                 'badge' => 'PREMIUM',
                                 'price' => isset($tiers['premium']->price) ? $tiers['premium']->price : '',
                                 'desc' => isset($tiers['premium']->description) ? $tiers['premium']->description : 'All Tiers (1+2+3) + 1-on-1 Mentorship & Live Support',
-                                'delivery' => isset($tiers['premium']->delivery_policy) ? $tiers['premium']->delivery_policy : 'Full VIP Access with priority resolution',
-                                'ebook' => isset($tiers['premium']->ebook_policy) ? $tiers['premium']->ebook_policy : 'Downloadable PDFs & Hardcopy Materials included',
+                                'delivery' => isset($tiers['premium']->delivery_policy) ? $tiers['premium']->delivery_policy : '90',
+                                'ebook' => isset($tiers['premium']->ebook_policy) ? $tiers['premium']->ebook_policy : '',
                                 'enabled' => isset($tiers['premium'])
                             )
                         );
@@ -176,12 +176,15 @@
                                     </div>
                                     <div style="display: flex; gap: 16px;">
                                         <div style="flex: 1;">
-                                            <label style="font-size: 12px; margin-bottom: 4px;">Duration</label>
-                                            <input type="text" name="tiers[<?php echo $key; ?>][delivery_policy]" value="<?php echo htmlspecialchars($tier_info['delivery']); ?>" style="padding: 6px; font-size: 12px;">
+                                            <label style="font-size: 12px; margin-bottom: 4px;">Duration (in Hours - Numbers only)</label>
+                                            <div style="display: flex; align-items: center; gap: 6px;">
+                                                <input type="number" step="1" min="0" name="tiers[<?php echo $key; ?>][delivery_policy]" value="<?php echo htmlspecialchars($tier_info['delivery']); ?>" placeholder="e.g. 20" style="padding: 6px 10px; font-size: 13px; width: 100%;">
+                                                <span style="font-size: 12px; font-weight: bold; color: #666; white-space: nowrap;">Hours</span>
+                                            </div>
                                         </div>
                                         <div style="flex: 1;">
                                             <label style="font-size: 12px; margin-bottom: 4px;">Highlights</label>
-                                            <input type="text" name="tiers[<?php echo $key; ?>][ebook_policy]" value="<?php echo htmlspecialchars($tier_info['ebook']); ?>" style="padding: 6px; font-size: 12px;">
+                                            <input type="text" name="tiers[<?php echo $key; ?>][ebook_policy]" value="<?php echo htmlspecialchars($tier_info['ebook']); ?>" placeholder="Highlights / Key inclusions" style="padding: 6px; font-size: 12px;">
                                         </div>
                                     </div>
                                 </div>

@@ -8,8 +8,14 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 if (!function_exists('send_admin_notification')) {
     function send_admin_notification($type, $details = array()) {
         $ci =& get_instance();
-        $ci->load->config('email');
+        $config = array();
+        include(APPPATH . 'config/email.php');
         $ci->load->library('email');
+        $ci->email->initialize($config);
+        $ci->email->set_newline("\r\n");
+
+        $prod_url = isset($_SERVER['SITE_URL']) && !empty($_SERVER['SITE_URL']) ? $_SERVER['SITE_URL'] : (getenv('SITE_URL') ?: 'https://alphamindz.com/');
+        $prod_base = rtrim($prod_url, '/') . '/';
 
         $admin_email = 'admin@alphamindz.com';
         $from_email  = isset($_SERVER['FROM_EMAIL']) ? $_SERVER['FROM_EMAIL'] : (getenv('FROM_EMAIL') ?: 'no-reply@alphamindz.com');
@@ -36,7 +42,7 @@ if (!function_exists('send_admin_notification')) {
             if (!empty($details['items_summary'])) {
                 $content_rows .= '<tr><td style="padding: 8px 0; color: #64748b; font-size: 14px; vertical-align: top;"><strong>Items:</strong></td><td style="padding: 8px 0; color: #1e293b; font-size: 14px;">' . $details['items_summary'] . '</td></tr>';
             }
-            $action_url = site_url('admin/orders');
+            $action_url = $prod_base . 'admin/orders';
             $action_label = 'View Orders in Admin Panel';
 
         } elseif ($type === 'student_registered') {
@@ -50,7 +56,7 @@ if (!function_exists('send_admin_notification')) {
             $content_rows .= '<tr><td style="padding: 8px 0; color: #64748b; font-size: 14px;"><strong>Username:</strong></td><td style="padding: 8px 0; color: #1e293b; font-size: 14px;">' . htmlspecialchars($details['username'] ?? '') . '</td></tr>';
             $content_rows .= '<tr><td style="padding: 8px 0; color: #64748b; font-size: 14px;"><strong>Registered At:</strong></td><td style="padding: 8px 0; color: #1e293b; font-size: 14px;">' . date('M d, Y H:i:s') . '</td></tr>';
 
-            $action_url = site_url('admin/users');
+            $action_url = $prod_base . 'admin/users';
             $action_label = 'Manage Users in Admin Panel';
 
         } elseif ($type === 'test_completed') {
@@ -65,7 +71,7 @@ if (!function_exists('send_admin_notification')) {
             $content_rows .= '<tr><td style="padding: 8px 0; color: #64748b; font-size: 14px;"><strong>Score:</strong></td><td style="padding: 8px 0; color: #16a34a; font-size: 14px; font-weight: 700;">' . htmlspecialchars($details['score'] ?? 0) . ' / ' . htmlspecialchars($details['total_questions'] ?? 0) . ' (' . htmlspecialchars($details['percentage'] ?? 0) . '%)</td></tr>';
             $content_rows .= '<tr><td style="padding: 8px 0; color: #64748b; font-size: 14px;"><strong>Completed At:</strong></td><td style="padding: 8px 0; color: #1e293b; font-size: 14px;">' . date('M d, Y H:i:s') . '</td></tr>';
 
-            $action_url = site_url('admin/appeared_tests');
+            $action_url = $prod_base . 'admin/appeared_tests';
             $action_label = 'View Appeared Tests in Admin Panel';
         } else {
             return false;

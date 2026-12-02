@@ -92,6 +92,13 @@ class Cart extends CI_Controller {
         $data['applied_coupon'] = $totals['applied_coupon'];
         $data['cart_count']     = $this->_get_cart_count();
 
+        // Fetch active public coupons
+        $this->db->where('status', 1);
+        $this->db->where('valid_till >=', date('Y-m-d'));
+        $this->db->where("(visibility IS NULL OR visibility = 'public')", NULL, FALSE);
+        $this->db->order_by('discount_value', 'DESC');
+        $data['public_coupons'] = $this->db->get('coupons')->result();
+
         $this->load->view('public_header', array('title' => 'Shopping Cart | AlphaMindz'));
         $this->load->view('cart', $data);
         $this->load->view('public_footer');
@@ -449,6 +456,14 @@ class Cart extends CI_Controller {
         $data['discount']       = $totals['discount'];
         $data['total']          = $totals['total'];
         $data['applied_coupon'] = $totals['applied_coupon'];
+
+        // Fetch active public coupons
+        $this->db->where('status', 1);
+        $this->db->where('valid_till >=', date('Y-m-d'));
+        $this->db->where("(visibility IS NULL OR visibility = 'public')", NULL, FALSE);
+        $this->db->order_by('discount_value', 'DESC');
+        $data['public_coupons'] = $this->db->get('coupons')->result();
+
         $data['user_logged_in'] = $this->session->userdata('user_logged_in');
         $data['user_name']      = $this->session->userdata('user_name');
         $data['user_email']     = $this->session->userdata('user_email');

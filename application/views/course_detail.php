@@ -112,12 +112,15 @@
                                         </p>
                                     </div>
 
-                                    <!-- Delivery Security Policy -->
+                                    <!-- Duration (in hours) -->
                                     <?php if (!empty($tier->delivery_policy)): ?>
                                     <div style="margin-bottom: 20px; background: #f8f9fa; padding: 12px; border-radius: 8px;">
                                         <h5 style="font-size: 11px; text-transform: uppercase; color: #666; margin: 0 0 4px 0; font-weight: bold;"><i class="ri-time-line"></i> Duration</h5>
-                                        <p style="font-size: 12px; color: #555; margin: 0; line-height: 1.4;">
-                                            <?php echo htmlspecialchars($tier->delivery_policy); ?>
+                                        <p style="font-size: 13px; font-weight: 600; color: #2c3e50; margin: 0; line-height: 1.4;">
+                                            <?php 
+                                            $hrs = (int)preg_replace('/[^0-9]/', '', $tier->delivery_policy);
+                                            echo $hrs . ($hrs === 1 ? ' hour' : ' hours');
+                                            ?>
                                         </p>
                                     </div>
                                     <?php endif; ?>

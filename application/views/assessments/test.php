@@ -266,22 +266,25 @@ foreach ($questions as $q) {
             const timerText = document.getElementById('countdown');
             const timerBox = document.getElementById('timer-box');
             const timerIcon = document.getElementById('timer-icon');
-            
-            const timerInterval = setInterval(() => {
-                remainingSeconds--;
-                
-                if (remainingSeconds <= 0) {
-                    clearInterval(timerInterval);
+            const endTimeMs = Date.now() + (remainingSeconds * 1000);
+            let timerInterval = null;
+
+            function syncTimer() {
+                if (isSubmitting) return;
+                const left = Math.ceil((endTimeMs - Date.now()) / 1000);
+
+                if (left <= 0) {
+                    if (timerInterval) clearInterval(timerInterval);
                     timerText.innerText = "00:00";
                     autoSubmit();
                     return;
                 }
 
-                const mins = Math.floor(remainingSeconds / 60);
-                const secs = remainingSeconds % 60;
+                const mins = Math.floor(left / 60);
+                const secs = left % 60;
                 timerText.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 
-                if (remainingSeconds <= 120) {
+                if (left <= 120) {
                     timerBox.classList.remove('bg-blue-50/60', 'border-blue-100');
                     timerBox.classList.add('border-red-200', 'bg-red-50');
                     timerText.classList.remove('text-blue-600');
@@ -289,7 +292,14 @@ foreach ($questions as $q) {
                     timerIcon.classList.remove('text-blue-600');
                     timerIcon.classList.add('text-red-600', 'pulsing-timer');
                 }
-            }, 1000);
+            }
+
+            syncTimer();
+            timerInterval = setInterval(syncTimer, 1000);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) syncTimer();
+            });
+            window.addEventListener('focus', syncTimer);
         }
 
         function formatMathText(str) {
@@ -685,6 +695,12 @@ foreach ($questions as $q) {
         function autoSubmit() {
             if (isSubmitting) return;
             isSubmitting = true;
+
+            // Lock UI and show Time's Up overlay
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);';
+            overlay.innerHTML = '<div style="background:#fff;padding:28px 36px;border-radius:14px;text-align:center;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,0.2);"><div style="font-size:20px;font-weight:800;color:#dc2626;margin-bottom:8px;">Time\'s Up!</div><div style="font-size:14px;color:#475569;">Submitting your assessment automatically...</div></div>';
+            document.body.appendChild(overlay);
             
             localStorage.removeItem(storagePrefix + 'answers');
             
