@@ -484,6 +484,31 @@ class Student extends CI_Controller {
         $this->load->view('student/progress', $data);
         $this->load->view('student/includes/footer');
     }
+
+    public function notifications() {
+        $user_id = $this->session->userdata('user_id');
+        if (!$user_id) {
+            redirect('auth/login');
+            return;
+        }
+        $this->load->database();
+
+        $this->db->select('n.*, c.title as course_title');
+        $this->db->from('notifications n');
+        $this->db->join('courses c', 'c.id = n.course_id', 'left');
+        $this->db->where('n.user_id', (int)$user_id);
+        $this->db->order_by('n.created_at', 'DESC');
+        $data['notifications'] = $this->db->get()->result();
+
+        // Mark all as read when student opens the notifications page
+        $this->db->where('user_id', (int)$user_id);
+        $this->db->where('is_read', 0);
+        $this->db->update('notifications', array('is_read' => 1));
+
+        $this->load->view('student/includes/header', array('title' => 'Notifications | AlphaMindz'));
+        $this->load->view('student/notifications', $data);
+        $this->load->view('student/includes/footer');
+    }
 }
 
 

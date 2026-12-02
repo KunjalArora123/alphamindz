@@ -225,6 +225,22 @@
                         </a>
                     </li>
 
+                    <?php
+                        $unread_notif_count = 0;
+                        $stu_uid = $this->session->userdata('user_id');
+                        if ($stu_uid && $this->db->table_exists('notifications')) {
+                            $unread_notif_count = (int)$this->db->where('user_id', (int)$stu_uid)->where('is_read', 0)->count_all_results('notifications');
+                        }
+                    ?>
+                    <li class="nav-item me-lg-2">
+                        <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(2) == 'notifications') ? 'active' : ''; ?>" href="<?php echo site_url('student/notifications'); ?>">
+                            <i class="ri-notification-3-line me-1 fs-5"></i> Notifications
+                            <?php if ($unread_notif_count > 0): ?>
+                                <span class="badge bg-danger rounded-pill ms-1" style="font-size: 0.7rem;"><?php echo $unread_notif_count; ?></span>
+                            <?php endif; ?>
+                        </a>
+                    </li>
+
                     <li class="nav-item me-lg-2">
                         <a class="nav-link d-flex align-items-center <?php echo ($this->uri->segment(2) == 'certificates') ? 'active' : ''; ?>" href="<?php echo site_url('student/certificates'); ?>">
                             <i class="ri-award-line me-1 fs-5"></i> Certificates

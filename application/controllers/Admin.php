@@ -6070,6 +6070,161 @@ class Admin extends CI_Controller {
         $this->session->set_flashdata('success', 'Progress log entry deleted successfully.');
         redirect('admin/manage_progress/'.$user_id.'/'.$course_id);
     }
+
+    // ==========================================
+    // COURSE-WISE STUDENT NOTIFICATIONS
+    // ==========================================
+    public function course_notifications() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $data['courses'] = $this->db->order_by('title', 'ASC')->get('courses')->result();
+
+        $this->db->select('n.*, c.title as course_title, u.first_name, u.last_name, u.username, u.email');
+        $this->db->from('notifications n');
+        $this->db->join('courses c', 'c.id = n.course_id', 'left');
+        $this->db->join('users u', 'u.id = n.user_id', 'left');
+        $this->db->order_by('n.created_at', 'DESC');
+        $this->db->limit(50);
+        $data['recent_notifications'] = $this->db->get()->result();
+
+        $data['page_title'] = 'Course-Wise Student Notifications';
+        $this->load->view('admin/includes/header', $data);
+        $this->load->view('admin/includes/sidebar');
+        $this->load->view('admin/course_notifications', $data);
+        $this->load->view('admin/includes/footer');
+    }
+
+    public function get_course_enrolled_students($course_id = null) {
+        if (!$this->session->userdata('admin_logged_in')) {
+            echo json_encode(array('status' => 'error', 'students' => array()));
+            return;
+        }
+        $this->load->database();
+        $course_id = (int)$course_id;
+        if ($course_id <= 0) {
+            echo json_encode(array('status' => 'success', 'students' => array()));
+            return;
+        }
+
+        $this->db->select('u.id, u.first_name, u.last_name, u.username, u.email');
+        $this->db->from('user_enrollments ue');
+        $this->db->join('users u', 'u.id = ue.user_id');
+        $this->db->where('ue.course_id', $course_id);
+        $this->db->group_by('u.id');
+        $this->db->order_by('u.first_name', 'ASC');
+        $students = $this->db->get()->result();
+
+        $list = array();
+        foreach ($students as $s) {
+            $name = trim($s->first_name . ' ' . $s->last_name) ?: $s->username;
+            $list[] = array(
+                'id'    => (int)$s->id,
+                'name'  => $name,
+                'email' => $s->email
+            );
+        }
+
+        header('Content-Type: application/json');
+        echo json_encode(array('status' => 'success', 'students' => $list));
+    }
+
+    public function send_course_notification() {
+        if (!$this->session->userdata('admin_logged_in')) redirect('admin');
+        $this->load->database();
+
+        $course_id   = (int)$this->input->post('course_id');
+        $target_type = $this->input->post('target_type') ?: 'all';
+        $student_ids = $this->input->post('student_ids');
+        $title       = trim($this->input->post('title'));
+        $message     = trim($this->input->post('message'));
+        $send_email  = (bool)$this->input->post('send_email');
+
+        if ($course_id <= 0 || empty($title) || empty($message)) {
+            $this->session->set_flashdata('error', 'Please select a course, enter a title, and write a message.');
+            redirect('admin/course_notifications');
+            return;
+        }
+
+        // Fetch enrolled students for this course
+        $this->db->select('u.id, u.first_name, u.last_name, u.username, u.email');
+        $this->db->from('user_enrollments ue');
+        $this->db->join('users u', 'u.id = ue.user_id');
+        $this->db->where('ue.course_id', $course_id);
+        if ($target_type === 'selected' && is_array($student_ids) && !empty($student_ids)) {
+            $clean_ids = array_map('intval', $student_ids);
+            $this->db->where_in('u.id', $clean_ids);
+        } elseif ($target_type === 'selected') {
+            $this->session->set_flashdata('error', 'Please select at least one student.');
+            redirect('admin/course_notifications');
+            return;
+        }
+        $this->db->group_by('u.id');
+        $targets = $this->db->get()->result();
+
+        if (empty($targets)) {
+            $this->session->set_flashdata('error', 'No enrolled students found for the selected criteria.');
+            redirect('admin/course_notifications');
+            return;
+        }
+
+        $course = $this->db->get_where('courses', array('id' => $course_id))->row();
+        $course_title = $course ? $course->title : 'Course';
+        $admin_id = $this->session->userdata('admin_id') ?: null;
+        $now = date('Y-m-d H:i:s');
+
+        $batch = array();
+        foreach ($targets as $stu) {
+            $batch[] = array(
+                'course_id'  => $course_id,
+                'user_id'    => (int)$stu->id,
+                'title'      => $title,
+                'message'    => $message,
+                'is_read'    => 0,
+                'created_by' => $admin_id,
+                'created_at' => $now
+            );
+        }
+        $this->db->insert_batch('notifications', $batch);
+
+        $email_count = 0;
+        if ($send_email) {
+            $config = array();
+            include(APPPATH . 'config/email.php');
+            $this->load->library('email');
+            $this->email->initialize($config);
+            $this->email->set_newline("\r\n");
+            $from_email = isset($_SERVER['FROM_EMAIL']) ? $_SERVER['FROM_EMAIL'] : (getenv('FROM_EMAIL') ?: 'no-reply@alphamindz.com');
+            $from_name  = isset($_SERVER['FROM_NAME']) ? $_SERVER['FROM_NAME'] : (getenv('FROM_NAME') ?: 'AlphaMindz');
+
+            foreach ($targets as $stu) {
+                if (empty($stu->email)) continue;
+                $this->email->clear();
+                $this->email->from($from_email, $from_name);
+                $this->email->to($stu->email);
+                $this->email->subject('[' . $course_title . '] ' . $title);
+                $stu_name = trim($stu->first_name . ' ' . $stu->last_name) ?: $stu->username;
+                $html = '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:8px;">'
+                      . '<h2 style="color:#1e3a8a;margin-top:0;">' . htmlspecialchars($title) . '</h2>'
+                      . '<p style="color:#64748b;font-size:13px;">Course: <strong>' . htmlspecialchars($course_title) . '</strong></p>'
+                      . '<p>Hello <strong>' . htmlspecialchars($stu_name) . '</strong>,</p>'
+                      . '<div style="background:#f8fafc;padding:14px;border-radius:6px;color:#1e293b;line-height:1.6;">' . nl2br(htmlspecialchars($message)) . '</div>'
+                      . '<p style="font-size:12px;color:#94a3b8;margin-top:20px;">&copy; ' . date('Y') . ' AlphaMindz</p>'
+                      . '</div>';
+                $this->email->message($html);
+                if ($this->email->send()) {
+                    $email_count++;
+                }
+            }
+        }
+
+        $msg = 'Notification sent to ' . count($targets) . ' student(s) in ' . htmlspecialchars($course_title) . '.';
+        if ($send_email) {
+            $msg .= ' (' . $email_count . ' email(s) dispatched)';
+        }
+        $this->session->set_flashdata('success', $msg);
+        redirect('admin/course_notifications');
+    }
 }
 
 

@@ -31,6 +31,11 @@
                 </a>
             </li>
             <li>
+                <a href="<?php echo site_url('admin/course_notifications'); ?>" class="<?php echo ($this->uri->segment(2) == 'course_notifications') ? 'active' : ''; ?>">
+                    <i class="ri-notification-3-line"></i> Course Notifications
+                </a>
+            </li>
+            <li>
                 <a href="<?php echo site_url('admin/manage_assessments'); ?>" class="<?php echo (in_array($this->uri->segment(2), ['manage_assessments', 'add_assessment', 'edit_assessment', 'manage_questions', 'edit_question'])) ? 'active' : ''; ?>">
                     <i class="ri-file-list-3-line"></i> Manage Assessments
                 </a>
