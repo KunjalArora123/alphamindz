@@ -98,7 +98,7 @@
                     <div style="display: flex; flex-wrap: wrap; gap: 15px; font-size: 13px; margin-top: 4px;">
                         <span style="color: #fff;"><i class="ri-phone-fill" style="color: #2ecc71;"></i> <strong>Solan:</strong> 8308770200</span>
                         <span style="color: #fff;"><i class="ri-phone-fill" style="color: #2ecc71;"></i> <strong>Goa:</strong> 7447720000</span>
-                        <span style="color: #fff;"><i class="ri-mail-fill" style="color: #38bdf8;"></i> info.alphamindz@gmail.com</span>
+                        <span style="color: #fff;"><i class="ri-mail-fill" style="color: #38bdf8;"></i> info@alphamindz.com</span>
                     </div>
                 </div>
 
