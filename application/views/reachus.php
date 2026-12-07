@@ -54,7 +54,7 @@
                         <div style="display: flex; gap: 12px; align-items: center;">
                             <i class="ri-time-fill" style="color: #f39c12; font-size: 1.25rem;"></i>
                             <div>
-                                <strong style="color: #2d3748;">Working Hours:</strong> Mon To Sat 11AM - 7PM
+                                <strong style="color: #2d3748;">Working Hours:</strong> Mon To Sat 10AM - 7PM
                             </div>
                         </div>
                     </div>
@@ -108,7 +108,7 @@
                         <div style="display: flex; gap: 12px; align-items: center;">
                             <i class="ri-time-fill" style="color: #f39c12; font-size: 1.25rem;"></i>
                             <div>
-                                <strong style="color: #2d3748;">Working Hours:</strong> Mon To Sat 11AM - 7PM
+                                <strong style="color: #2d3748;">Working Hours:</strong> Mon To Sat 10AM - 7PM
                             </div>
                         </div>
                     </div>

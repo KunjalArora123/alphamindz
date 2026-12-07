@@ -50,7 +50,7 @@
                         <li><i class="ri-phone-fill text-green"></i> Solan: 8308770200</li>
                         <li><i class="ri-phone-fill text-green"></i> Goa: 7447720000</li>
                         <li><i class="ri-mail-fill text-blue"></i> info@alphamindz.com</li>
-                        <li><i class="ri-time-fill"></i> Mon To Sat 11AM - 7PM</li>
+                        <li><i class="ri-time-fill"></i> Mon To Sat 10AM - 7PM</li>
                     </ul>
                 </div>
             </div>
