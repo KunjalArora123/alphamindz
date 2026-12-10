@@ -102,5 +102,5 @@ $route['admin/update_coupon/(:num)'] = 'admin/update_coupon/$1';
 $route['admin/delete_coupon/(:num)'] = 'admin/delete_coupon/$1';
 $route['admin/toggle_coupon_status/(:num)'] = 'admin/toggle_coupon_status/$1';
 
-$route['404_override'] = '';
+$route['404_override'] = 'errors/page_missing';
 $route['translate_uri_dashes'] = FALSE;
