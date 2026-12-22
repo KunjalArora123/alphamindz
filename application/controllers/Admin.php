@@ -5931,8 +5931,8 @@ class Admin extends CI_Controller {
                            MAX(scp.session_date) as last_session_date,
                            COUNT(scp.id) as total_sessions_count");
         $this->db->from('user_enrollments ue');
-        $this->db->join('users u', 'u.id = ue.user_id', 'left');
-        $this->db->join('courses c', 'c.id = ue.entity_id', 'left');
+        $this->db->join('users u', 'u.id = ue.user_id', 'inner');
+        $this->db->join('courses c', 'c.id = ue.entity_id', 'inner');
         $this->db->join('course_tiers ct', 'ct.course_id = ue.entity_id AND LOWER(TRIM(ct.tier_key)) = LOWER(TRIM(ue.tier_key))', 'left');
         $this->db->join('student_course_progress scp', 'scp.user_id = ue.user_id AND scp.course_id = ue.entity_id', 'left');
         $this->db->where('ue.entity_type', 'course');
